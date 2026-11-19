@@ -117,7 +117,8 @@ async function enterRoom() {
   S.cardUI.bindSearch();
   renderTiles();
   startLoops();
-  setTimeout(() => S.cardUI?.startRecognizer(), 1500);
+  // ?norecog=1 skips loading the recognizer (low-power devices / load tests)
+  if (!new URLSearchParams(location.search).has('norecog')) setTimeout(() => S.cardUI?.startRecognizer(), 1500);
   bindControls();
   icons();
 }

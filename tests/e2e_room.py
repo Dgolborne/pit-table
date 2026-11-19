@@ -6,9 +6,11 @@ import time
 from pathlib import Path
 
 BASE = os.environ.get("BASE", "http://localhost:8130")
+MODE = os.environ.get("MODE", "full")  # full | mesh (recognizer off, recognition not graded)
+CAMDIR = os.environ.get("CAMDIR", "fakecams")
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "test-results"
-MANIFEST_PATH = RESULTS / "fakecams" / "manifest.json"
+MANIFEST_PATH = RESULTS / CAMDIR / "manifest.json"
 CARDS_PATH = ROOT / "public" / "data" / "cards.json"
 
 
@@ -120,6 +122,10 @@ async def main():
         await page.wait_for_url("**/game/**", timeout=30000)
         await page.wait_for_selector("#room:not(.is-hidden)", timeout=30000)
         game_url = page.url
+        if MODE == "mesh":
+            game_url = game_url + "?norecog=1"
+            await page.goto(game_url)
+            await page.wait_for_selector("#room:not(.is-hidden)", timeout=30000)
         pages["Alice"] = page
 
         # Get Alice's pid from her own page (muted video tile)
@@ -299,6 +305,8 @@ async def main():
             hero_ok = False
 
         # ---------- Check E: recognition ----------
+        if MODE == "mesh":
+            raise_skip = True
         recog_hits = 0
         recog_total = 0
         recog_details = []
@@ -313,6 +321,8 @@ async def main():
                 )
                 return "ready" in (txt or "").lower()
 
+            if MODE == "mesh":
+                raise RuntimeError("recognition skipped in mesh mode")
             alice_ready = await wait_until(lambda: recog_ready("Alice"), timeout=240.0, interval=2.0)
             bob_ready = await wait_until(lambda: recog_ready("Bob"), timeout=240.0, interval=2.0)
 
@@ -431,7 +441,7 @@ async def main():
             and mesh_ok
             and life_ok
             and hero_ok
-            and recog_hits >= recog_total - 1
+            and (MODE == "mesh" or recog_hits >= recog_total - 1)
         )
 
         result = {
