@@ -349,6 +349,41 @@ function popcount32(x) {
  * @returns {{pitch: 1|2|3|null, confidence: number}} Pitch (1=red, 2=yellow, 3=blue) and confidence.
  */
 export function pitchFromStrip(rgba, w, h) {
+  const lined = pitchFromLowestLine(rgba, w, h);
+  if (lined) return lined;
+  return pitchFromBand(rgba, w, h);
+}
+
+/**
+ * Scan thin horizontal bands from the card top down to above the name banner and return the class of the
+ * LOWEST band that is a solid pitch-coloured line. On a pitch stack offset downward the cards underneath show
+ * their strips above the top card's, so the lowest line belongs to the top card.
+ * @returns {{pitch: 1|2|3, confidence: number}|null}
+ */
+function pitchFromLowestLine(rgba, w, h) {
+  const x0 = Math.floor(0.3 * w), x1 = Math.ceil(0.7 * w);
+  const bandH = Math.max(1, Math.round(0.008 * h));
+  let found = null;
+  for (let y0 = Math.floor(0.01 * h); y0 + bandH <= Math.ceil(0.13 * h); y0 += bandH) {
+    const votes = [0, 0, 0];
+    let total = 0;
+    for (let y = y0; y < y0 + bandH; y++) {
+      for (let x = x0; x < x1; x++) {
+        const i = (y * w + x) * 4;
+        total++;
+        const hsv = rgbToHSV(rgba[i] / 255, rgba[i + 1] / 255, rgba[i + 2] / 255);
+        if (hsv.s < 0.35 || hsv.v < 0.25) continue;
+        const c = classifyHue(hsv.h);
+        if (c !== null) votes[c]++;
+      }
+    }
+    const best = votes.indexOf(Math.max(...votes));
+    if (total && votes[best] / total >= 0.5) found = { pitch: best + 1, confidence: votes[best] / total };
+  }
+  return found;
+}
+
+function pitchFromBand(rgba, w, h) {
   const votes = [0, 0, 0]; // red, yellow, blue
   let totalSampled = 0;
 
