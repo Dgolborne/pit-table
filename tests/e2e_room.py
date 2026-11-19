@@ -130,8 +130,7 @@ async def main():
 
         # Get Alice's pid from her own page (muted video tile)
         alice_pid = await page.evaluate(
-            "() => { const v = document.querySelector('.tile video[muted]'); "
-            "return v ? v.closest('.tile').dataset.pid : null; }"
+            "async () => { for (let i = 0; i < 100 && !(window.__pit && window.__pit.you); i++) await new Promise(r => setTimeout(r, 200)); return window.__pit && window.__pit.you ? window.__pit.you.pid : null; }"
         )
 
         # ---------- P1..P3: Bob, Cara, Dan join ----------
@@ -282,8 +281,7 @@ async def main():
 
             # Get Dan's pid from his own page
             dan_pid = await dan_page.evaluate(
-                "() => { const v = document.querySelector('.tile video[muted]'); "
-                "return v ? v.closest('.tile').dataset.pid : null; }"
+                "async () => { for (let i = 0; i < 100 && !(window.__pit && window.__pit.you); i++) await new Promise(r => setTimeout(r, 200)); return window.__pit && window.__pit.you ? window.__pit.you.pid : null; }"
             )
 
             async def hero_shown():
