@@ -208,14 +208,14 @@ async def main():
                 pg = pages[nm]
                 n = await pg.evaluate(
                     "() => Array.from(document.querySelectorAll('#tiles .tile video'))"
-                    ".filter(v => v.videoWidth > 0).length"
+                    ".filter(v => v.videoWidth > 16).length"
                 )
                 if n != 4:
                     return False
             return True
 
         t0 = time.time()
-        mesh_ok = await wait_until(mesh_ready, timeout=90.0, interval=1.0)
+        mesh_ok = await wait_until(mesh_ready, timeout=150.0, interval=1.0)
         mesh_seconds = round(time.time() - t0, 2)
         mesh_stats = {}
         for nm in player_names + [spectator_name]:

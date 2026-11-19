@@ -204,7 +204,7 @@ export class Mesh {
         } catch (err) {
           console.warn('[rtc]', pid, err);
         }
-      }, 12000);
+      }, 25000); // offer->answer can take 2x ICE gather + 2 mailbox polls on slow machines
     } catch (err) {
       console.warn('[rtc]', pid, err);
     }
