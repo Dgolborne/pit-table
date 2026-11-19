@@ -212,12 +212,12 @@ export function warpCard(cv, img, quad, rotation = 0) {
   const srcMat = cv.matFromArray(4, 1, cv.CV_32FC2, srcPts);
   const dstMat = cv.matFromArray(4, 1, cv.CV_32FC2, dstPts);
   const imgMat = new cv.Mat(img.height, img.width, cv.CV_8UC4);
-  const M = new cv.Mat();
+  let M = null;
   const dst = new cv.Mat();
 
   try {
     imgMat.data.set(img.data);
-    cv.getPerspectiveTransform(srcMat, dstMat, M);
+    M = cv.getPerspectiveTransform(srcMat, dstMat); // OpenCV.js 5: return form (out-param form yields empty Mat)
     cv.warpPerspective(
       imgMat,
       dst,
@@ -233,7 +233,7 @@ export function warpCard(cv, img, quad, rotation = 0) {
     };
   } finally {
     dst.delete();
-    M.delete();
+    if (M) M.delete();
     imgMat.delete();
     dstMat.delete();
     srcMat.delete();
