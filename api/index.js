@@ -1,0 +1,124 @@
+import { HttpError, getRedis } from '../lib/common.js';
+import * as lobby from '../lib/lobby.js';
+import * as game from '../lib/game.js';
+
+const routes = [
+  { method: 'GET', path: /^\/api\/health$/, handler: lobby.health, needsRedis: true },
+  { method: 'GET', path: /^\/api\/ice$/, handler: lobby.ice, needsRedis: false },
+  { method: 'GET', path: /^\/api\/lobby$/, handler: lobby.lobby, needsRedis: true },
+  { method: 'POST', path: /^\/api\/games$/, handler: lobby.createGame, needsRedis: true },
+  { method: 'GET', path: /^\/api\/games\/([a-z0-9]{8})\/info$/, handler: lobby.info, needsRedis: true },
+  { method: 'POST', path: /^\/api\/games\/([a-z0-9]{8})\/join$/, handler: lobby.join, needsRedis: true },
+  { method: 'GET', path: /^\/api\/games\/([a-z0-9]{8})\/state$/, handler: game.state, needsRedis: true },
+  { method: 'POST', path: /^\/api\/games\/([a-z0-9]{8})\/action$/, handler: game.action, needsRedis: true },
+  { method: 'POST', path: /^\/api\/games\/([a-z0-9]{8})\/heartbeat$/, handler: game.heartbeat, needsRedis: true },
+  { method: 'POST', path: /^\/api\/games\/([a-z0-9]{8})\/signal$/, handler: game.sendSignal, needsRedis: true },
+  { method: 'GET', path: /^\/api\/games\/([a-z0-9]{8})\/signal$/, handler: game.recvSignal, needsRedis: true },
+];
+
+function sendJson(res, status, json) {
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+  });
+  res.end(JSON.stringify(json));
+}
+
+async function readBody(req) {
+  if (req.body !== undefined && req.body !== null) {
+    if (typeof req.body === 'object') return req.body;
+    if (typeof req.body === 'string') {
+      if (req.body.trim() === '') return {};
+      try {
+        return JSON.parse(req.body);
+      } catch {
+        throw new HttpError(400, 'bad_request');
+      }
+    }
+  }
+
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > 70000) {
+      throw new HttpError(413, 'too_large');
+    }
+    chunks.push(chunk);
+  }
+
+  const raw = Buffer.concat(chunks).toString('utf-8');
+  if (raw.trim() === '') return {};
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw new HttpError(400, 'bad_request');
+  }
+}
+
+export default async function handler(req, res) {
+  const url = new URL(req.url, 'http://localhost');
+  const pathname = url.pathname;
+  const query = url.searchParams;
+  const method = req.method.toUpperCase();
+
+  let matchedRoute = null;
+  let pathMatched = false;
+
+  for (const route of routes) {
+    const m = pathname.match(route.path);
+    if (m) {
+      pathMatched = true;
+      if (route.method === method) {
+        matchedRoute = route;
+        break;
+      }
+    }
+  }
+
+  if (!pathMatched) {
+    return sendJson(res, 404, { error: 'not_found' });
+  }
+
+  if (!matchedRoute) {
+    return sendJson(res, 405, { error: 'method_not_allowed' });
+  }
+
+  const m = pathname.match(matchedRoute.path);
+  const params = {};
+  if (m && m[1]) params.id = m[1];
+
+  let body;
+  try {
+    body = await readBody(req);
+  } catch (err) {
+    if (err instanceof HttpError) {
+      return sendJson(res, err.status, { error: err.code, message: err.message });
+    }
+    throw err;
+  }
+
+  let redis;
+  if (matchedRoute.needsRedis) {
+    try {
+      redis = await getRedis();
+    } catch (err) {
+      console.error(err);
+      return sendJson(res, 500, { error: 'internal' });
+    }
+  }
+
+  const ctx = { req, body, params, query, redis };
+
+  try {
+    const result = await matchedRoute.handler(ctx);
+    const status = result.status || 200;
+    return sendJson(res, status, result.json);
+  } catch (err) {
+    if (err instanceof HttpError) {
+      return sendJson(res, err.status, { error: err.code, message: err.message });
+    }
+    console.error(err);
+    return sendJson(res, 500, { error: 'internal' });
+  }
+}

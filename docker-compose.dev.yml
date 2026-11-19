@@ -1,0 +1,26 @@
+# Local dev stack on PD2: real Redis + Upstash REST emulator + app (dev/server.mjs).
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+  srh:
+    image: hiett/serverless-redis-http:latest
+    environment:
+      SRH_MODE: env
+      SRH_TOKEN: devtoken
+      SRH_CONNECTION_STRING: redis://redis:6379
+    depends_on: [redis]
+  app:
+    image: node:22
+    user: "1000:1000"
+    working_dir: /app
+    volumes: [".:/app"]
+    environment:
+      HOME: /app/.home
+      PORT: "8130"
+      KV_REST_API_URL: http://srh:80
+      KV_REST_API_TOKEN: devtoken
+      PIT_SECRET: dev-secret-not-for-prod
+    command: ["node", "dev/server.mjs"]
+    ports: ["8130:8130"]
+    depends_on: [srh]
