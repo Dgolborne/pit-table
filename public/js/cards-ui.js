@@ -154,7 +154,7 @@ export class CardUI {
       const id = 'q' + Math.random().toString(36).slice(2) + Date.now().toString(36);
       let reply = null;
       const p = new Promise((res) => {
-        const t = setTimeout(() => { this.pendingReplies.delete(id); res(null); }, 2500);
+        const t = setTimeout(() => { this.pendingReplies.delete(id); res(null); }, 6000); // owner-side full-res result preferred; fallback after 6s
         this.pendingReplies.set(id, (r) => { clearTimeout(t); res(r); });
       });
       const ok = this.sendData(pid, { t: 'recog-req', id, x: nx, y: ny });
