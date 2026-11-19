@@ -336,4 +336,4 @@ async function main() {
   }
 }
 
-main().catch(err => { console.error(err); process.exit(1); });
+main().catch(err => { console.error(typeof err === 'number' ? cv.exceptionFromPtr(err).msg : err); process.exit(1); });
