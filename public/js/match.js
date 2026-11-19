@@ -197,6 +197,14 @@ export class CardIndex {
 /** Lighting correction unless opts.normalize === false (eval A/B). */
 const norm = (canon, opts) => (opts.normalize === true ? normalizeLighting(canon) : canon); // off: no eval gain
 
+/** Card outline inside a learned-detector box (upright): contour search in that window, else the box itself. */
+function detectInBox(cv, img, b, detectOpts) {
+  const bw = b.x1 - b.x0, bh = b.y1 - b.y0;
+  const det = detectCard(cv, img, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, { ...detectOpts, roi: Math.round(1.25 * Math.max(bw, bh)) });
+  if (det.method === 'quad') return det;
+  return { ...orderAndReturn([[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]], 'ybox', bw * bh) };
+}
+
 /** Outline insets tried per detection: 0 = bare card, 0.045 = typical sleeve border (fraction per side). */
 export const SLEEVE_INSETS = [0, 0.045];
 
@@ -204,12 +212,13 @@ export async function recognizeAt(ctx, img, px, py, opts = {}) {
   const t0 = globalThis.performance?.now() ?? Date.now();
 
   // opts.oracleCorners (eval only): skip detection and use the true card corners.
-  const det = opts.oracleCorners ? orderAndReturn(opts.oracleCorners, 'quad', 0) : detectCard(ctx.cv, img, px, py, opts.detect);
+  const det = opts.oracleCorners ? orderAndReturn(opts.oracleCorners, 'quad', 0)
+    : opts.box ? detectInBox(ctx.cv, img, opts.box, opts.detect) : detectCard(ctx.cv, img, px, py, opts.detect);
   const rots = orientations(det);
   const tryRots = opts.firstOnly ? [rots[0]] : rots;
 
   // Sleeves add a coloured border around the card: also try the outline pulled in (only for real quads).
-  const insets = det.method === 'quad' ? (opts.insets ?? SLEEVE_INSETS) : [0];
+  const insets = det.method !== 'box' ? (opts.insets ?? SLEEVE_INSETS) : [0];
   let best = null;
   for (const inset of insets) {
     // Adaptive: only pay for the sleeve crop when the bare crop isn't already a confident match.

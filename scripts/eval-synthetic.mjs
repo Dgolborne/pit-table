@@ -8,6 +8,7 @@ import url from 'node:url';
 
 import { loadModel, CANON_W, CANON_H } from '../public/js/featurize.js';
 import { CardIndex, recognizeAt, confidence } from '../public/js/match.js';
+import { detectBoxes, pickBox } from '../public/js/card-boxes.js';
 import { sleeveCard, lighting, glare, randomQuad } from './lib/augment.mjs';
 
 const __filename = url.fileURLToPath(import.meta.url);
@@ -35,6 +36,7 @@ function parseArgs(argv) {
     else if (a === '--hard') args.hard = true;
     else if (a === '--norm') args.norm = true;
     else if (a === '--oracle-quad') args.oracleQuad = true;
+    else if (a === '--yolo') args.yolo = argv[++i];
     else if (a === '--k') args.k = parseInt(argv[++i], 10);
     else if (a === '--insets') args.insets = argv[++i].split(',').map(Number);
   }
@@ -67,6 +69,10 @@ const indexDir = path.resolve(ROOT, args.index);
 const index = await CardIndex.load(name =>
   readFile(path.join(indexDir, name)).then(b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))
 );
+
+// Optional learned card detector (YOLO ONNX)
+const ort = args.yolo ? (await import('onnxruntime-node')).default : null;
+const yoloSession = args.yolo ? await ort.InferenceSession.create(path.resolve(ROOT, args.yolo)) : null;
 
 // Load model
 const model = await loadModel(T);
@@ -282,7 +288,8 @@ async function main() {
 
     // 6. Recognize
     const sceneObj = { data: degradedData, width: SW, height: SH };
-    const res = await recognizeAt({ cv, model, index }, sceneObj, px, py, { detect: { cardW: args.hard ? detW : cw }, normalize: !!args.norm, search: { k: args.k ?? 5 }, oracleCorners: args.oracleQuad ? targetCorners : undefined, ...(args.insets ? { insets: args.insets } : {}) });
+    const box = yoloSession ? pickBox(await detectBoxes(ort, yoloSession, sceneObj), px, py) : null;
+    const res = await recognizeAt({ cv, model, index }, sceneObj, px, py, { detect: { cardW: args.hard ? detW : cw }, normalize: !!args.norm, search: { k: args.k ?? 5 }, oracleCorners: args.oracleQuad ? targetCorners : undefined, box, ...(args.insets ? { insets: args.insets } : {}) });
 
     // 7. Evaluate
     const top1Correct = cards[res.results[0].cardIndex].name === truthName;
@@ -342,6 +349,7 @@ async function main() {
     pitchMatchAcc: results.filter(r => r.pitchMatchOk).length / n,
     pitchCombinedAcc: results.filter(r => r.pitchCombOk).length / n,
     quadRate: quadCount / n,
+    methods: results.reduce((m, r) => ({ ...m, [r.method]: (m[r.method] || 0) + 1 }), {}),
     avgMs,
     p50Ms,
     p95Ms,
