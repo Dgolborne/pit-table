@@ -195,7 +195,7 @@ export class CardIndex {
  * @returns {Promise<{results: Array, det: object, rotation: number, pitch: {pitch: number|null, confidence: number}, canon: object, ms: number}>}
  */
 /** Lighting correction unless opts.normalize === false (eval A/B). */
-const norm = (canon, opts) => (opts.normalize === false ? canon : normalizeLighting(canon));
+const norm = (canon, opts) => (opts.normalize === true ? normalizeLighting(canon) : canon); // off: no eval gain
 
 /** Outline insets tried per detection: 0 = bare card, 0.045 = typical sleeve border (fraction per side). */
 export const SLEEVE_INSETS = [0, 0.045];

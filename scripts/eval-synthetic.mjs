@@ -33,7 +33,7 @@ function parseArgs(argv) {
     else if (a === '--distractors') args.distractors = parseInt(argv[++i], 10);
     else if (a === '--save-fails') args.saveFails = argv[++i];
     else if (a === '--hard') args.hard = true;
-    else if (a === '--no-norm') args.noNorm = true;
+    else if (a === '--norm') args.norm = true;
     else if (a === '--insets') args.insets = argv[++i].split(',').map(Number);
   }
   return args;
@@ -280,7 +280,7 @@ async function main() {
 
     // 6. Recognize
     const sceneObj = { data: degradedData, width: SW, height: SH };
-    const res = await recognizeAt({ cv, model, index }, sceneObj, px, py, { detect: { cardW: args.hard ? detW : cw }, normalize: !args.noNorm, ...(args.insets ? { insets: args.insets } : {}) });
+    const res = await recognizeAt({ cv, model, index }, sceneObj, px, py, { detect: { cardW: args.hard ? detW : cw }, normalize: !!args.norm, ...(args.insets ? { insets: args.insets } : {}) });
 
     // 7. Evaluate
     const top1Correct = cards[res.results[0].cardIndex].name === truthName;

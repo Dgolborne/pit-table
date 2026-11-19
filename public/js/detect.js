@@ -235,8 +235,10 @@ export function detectCardsInRect(cv, img, rect, opts = {}) {
 
     try {
       cv.cvtColor(roiMat, gray, cv.COLOR_RGBA2GRAY);
+      cv.equalizeHist(gray, gray);
       cv.GaussianBlur(gray, blurred, new cv.Size(5, 5), 0, 0, cv.BORDER_DEFAULT);
-      cv.Canny(blurred, edges, 40, 120, 3);
+      const med = medianGray(blurred.data);
+      cv.Canny(blurred, edges, Math.max(20, 0.5 * med), Math.max(60, Math.min(220, 1.2 * med)), 3);
       cv.dilate(edges, dilated, kernel);
       cv.findContours(dilated, contours, hierarchy, cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE);
 
