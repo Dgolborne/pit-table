@@ -70,7 +70,7 @@ export function detectCard(cv, img, px, py, opts = {}) {
       cv.findContours(dilated, contours, hierarchy, cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE);
 
       const roiArea = rw * rh;
-      let best = null; // { area, corners: [[x,y]x4] in ROI coords }
+      const cands = []; // { area, score, corners: [[x,y]x4] in ROI coords }
 
       for (let i = 0; i < contours.size(); i++) {
         const c = contours.get(i);
@@ -124,9 +124,7 @@ export function detectCard(cv, img, px, py, opts = {}) {
               // qualifying quad (the smallest would be the card's inner art/text frame).
               const expected = opts.cardW ? (opts.cardW * opts.cardW) / CARD_ASPECT : 0;
               const score = expected ? -Math.abs(Math.log(area / expected)) : area;
-              if (!best || score > best.score) {
-                best = { area, score, corners: quadPts };
-              }
+              cands.push({ area, score, corners: quadPts });
             } finally {
               quadMat.delete();
             }
@@ -138,10 +136,13 @@ export function detectCard(cv, img, px, py, opts = {}) {
         }
       }
 
-      if (best) {
-        // Convert to full-image coords
-        const quad = best.corners.map(([x, y]) => [x + x0, y + y0]);
-        return orderAndReturn(quad, 'quad', best.area);
+      if (cands.length) {
+        // Best first; keep up to 2 clearly different runner-ups (area differs >20%) for the matcher to verify.
+        cands.sort((a, b) => b.score - a.score);
+        const toImg = (c) => orderAndReturn(c.corners.map(([x, y]) => [x + x0, y + y0]), 'quad', c.area);
+        const kept = [cands[0]];
+        for (const c of cands) if (kept.length < 3 && kept.every((k) => Math.abs(Math.log(c.area / k.area)) > 0.2)) kept.push(c);
+        return { ...toImg(kept[0]), alts: kept.slice(1).map(toImg) };
       }
     } finally {
       contours.delete();

@@ -214,23 +214,21 @@ export async function recognizeAt(ctx, img, px, py, opts = {}) {
   // opts.oracleCorners (eval only): skip detection and use the true card corners.
   const det = opts.oracleCorners ? orderAndReturn(opts.oracleCorners, 'quad', 0)
     : opts.box ? detectInBox(ctx.cv, img, opts.box, opts.detect) : detectCard(ctx.cv, img, px, py, opts.detect);
-  const rots = orientations(det);
-  const tryRots = opts.firstOnly ? [rots[0]] : rots;
-
-  // Sleeves add a coloured border around the card: also try the outline pulled in (only for real quads).
-  const insets = det.method !== 'box' ? (opts.insets ?? SLEEVE_INSETS) : [0];
+  // Hypotheses: best outline (bare, then sleeve inset), then runner-up outlines. Later ones only run while
+  // the best match so far is unconfident, so a confident first match costs nothing extra.
+  const hyps = (det.method !== 'box' ? (opts.insets ?? SLEEVE_INSETS) : [0]).map((inset) => ({ d: det, inset }));
+  if (opts.alts !== false) for (const a of det.alts ?? []) hyps.push({ d: a, inset: 0 });
   let best = null;
-  for (const inset of insets) {
-    // Adaptive: only pay for the sleeve crop when the bare crop isn't already a confident match.
-    if (inset && best && confidence(best.results) >= (opts.insetBelowConf ?? 0.5)) break;
-    const quad = inset ? insetQuad(det.quad, inset) : det.quad;
-    for (const rot of tryRots) {
+  for (const h of hyps) {
+    if (best && confidence(best.results) >= (opts.insetBelowConf ?? 0.5)) break;
+    const quad = h.inset ? insetQuad(h.d.quad, h.inset) : h.d.quad;
+    const rots = orientations(h.d);
+    for (const rot of opts.firstOnly ? [rots[0]] : rots) {
       const canon = norm(warpCard(ctx.cv, img, quad, rot), opts);
       const feat = await featurize(canon, ctx.model);
       const results = ctx.index.search(feat, opts.search);
-
       if (!best || (results[0]?.score ?? -Infinity) > best.topScore) {
-        best = { results, rotation: rot, pitch: feat.pitch, canon, inset, topScore: results[0]?.score ?? -Infinity };
+        best = { results, rotation: rot, pitch: feat.pitch, canon, inset: h.inset, quad, topScore: results[0]?.score ?? -Infinity };
       }
     }
   }
@@ -238,7 +236,7 @@ export async function recognizeAt(ctx, img, px, py, opts = {}) {
   const t1 = globalThis.performance?.now() ?? Date.now();
   return {
     results: best.results,
-    det,
+    det: { ...det, quad: best.quad },
     rotation: best.rotation,
     inset: best.inset,
     pitch: best.pitch,
