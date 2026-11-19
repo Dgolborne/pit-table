@@ -317,7 +317,8 @@ async function heartbeat() {
     const peers = (res.online || []).filter(p => p !== S.you.pid &&
       (S.seats.some(s => s.pid === p) || S.spectators.some(s => s.pid === p)));
     S.mesh?.sync(peers);
-  } catch { /* ignore */ }
+    S.lastHb = Date.now();
+  } catch (err) { S.lastHbErr = String(err && err.message || err); }
   S.timers.hb = setTimeout(heartbeat, 5000);
 }
 

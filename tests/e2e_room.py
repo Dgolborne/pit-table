@@ -270,7 +270,7 @@ async def main():
         life_snapshot = {}
         for nm in player_names + [spectator_name]:
             life_snapshot[nm] = await pages[nm].evaluate(
-                "(pid) => { const el = document.querySelector('.tile[data-pid=\"' + pid + '\"] .life-value'); return el ? el.textContent : null; }", alice_pid)
+                "(pid) => { const el = document.querySelector('.tile[data-pid=\"' + pid + '\"] .life-value'); const S = window.__pit; return [el ? el.textContent : null, S.seq, S.lastHb ? Date.now() - S.lastHb : null, S.lastHbErr || '', (S.seats.find(x => x.pid === pid) || {}).life]; }", alice_pid)
         # ---------- Check D: hero ----------
         hero_ok = False
         try:
