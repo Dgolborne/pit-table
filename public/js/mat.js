@@ -435,7 +435,7 @@ export class ZoneTracker {
         }
 
         // Debounce pitch observation
-        if (pitchObs === this.candidatePitchObs || (typeof pitchObs === 'object' && typeof this.candidatePitchObs === 'object' && pitchObs.key === this.candidatePitchObs.key)) {
+        if (pitchObs === this.candidatePitchObs || (pitchObs && this.candidatePitchObs && typeof pitchObs === 'object' && typeof this.candidatePitchObs === 'object' && pitchObs.key === this.candidatePitchObs.key)) {
           this.pitchCount++;
         } else {
           this.candidatePitchObs = pitchObs;
