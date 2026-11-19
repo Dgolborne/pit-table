@@ -383,7 +383,7 @@ export function detectCardsInRect(cv, img, rect, opts = {}) {
   }
 }
 
-function orderAndReturn(corners, method, area) {
+export function orderAndReturn(corners, method, area) {
   // Order clockwise (image coords) by angle around the centroid, starting at the corner nearest the
   // top-left (min x+y). Sorting by y alone breaks near 45 degrees and yields a self-crossing quad.
   const mx = corners.reduce((a, p) => a + p[0], 0) / 4;

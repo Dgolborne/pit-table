@@ -34,6 +34,8 @@ function parseArgs(argv) {
     else if (a === '--save-fails') args.saveFails = argv[++i];
     else if (a === '--hard') args.hard = true;
     else if (a === '--norm') args.norm = true;
+    else if (a === '--oracle-quad') args.oracleQuad = true;
+    else if (a === '--k') args.k = parseInt(argv[++i], 10);
     else if (a === '--insets') args.insets = argv[++i].split(',').map(Number);
   }
   return args;
@@ -280,7 +282,7 @@ async function main() {
 
     // 6. Recognize
     const sceneObj = { data: degradedData, width: SW, height: SH };
-    const res = await recognizeAt({ cv, model, index }, sceneObj, px, py, { detect: { cardW: args.hard ? detW : cw }, normalize: !!args.norm, ...(args.insets ? { insets: args.insets } : {}) });
+    const res = await recognizeAt({ cv, model, index }, sceneObj, px, py, { detect: { cardW: args.hard ? detW : cw }, normalize: !!args.norm, search: { k: args.k ?? 5 }, oracleCorners: args.oracleQuad ? targetCorners : undefined, ...(args.insets ? { insets: args.insets } : {}) });
 
     // 7. Evaluate
     const top1Correct = cards[res.results[0].cardIndex].name === truthName;
@@ -296,6 +298,7 @@ async function main() {
       sleeved,
       top1: top1Correct,
       top5: top5Correct,
+      rank: res.results.findIndex(x => cards[x.cardIndex].name === truthName),
       pitchOk,
       pitchMatchOk,
       pitchCombOk,
@@ -344,6 +347,7 @@ async function main() {
     p95Ms,
     meanConfCorrect,
     meanConfWrong,
+    inTopK: Object.fromEntries([2, 5, 10, 20, 50].map(k => [k, results.filter(r => r.rank >= 0 && r.rank < k).length / n])),
   };
 
   console.log(JSON.stringify(summary, null, 2));

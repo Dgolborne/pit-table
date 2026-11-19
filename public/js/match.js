@@ -3,7 +3,7 @@
 // Runs in Node 22 and browsers (no DOM, no Buffer, no Node APIs).
 
 import { featurize, normalizeLighting } from './featurize.js';
-import { detectCard, warpCard, orientations, detectCardsInRect, insetQuad } from './detect.js';
+import { detectCard, warpCard, orientations, detectCardsInRect, insetQuad, orderAndReturn } from './detect.js';
 import { hamming64 } from './embed-core.js';
 
 /**
@@ -203,7 +203,8 @@ export const SLEEVE_INSETS = [0, 0.045];
 export async function recognizeAt(ctx, img, px, py, opts = {}) {
   const t0 = globalThis.performance?.now() ?? Date.now();
 
-  const det = detectCard(ctx.cv, img, px, py, opts.detect);
+  // opts.oracleCorners (eval only): skip detection and use the true card corners.
+  const det = opts.oracleCorners ? orderAndReturn(opts.oracleCorners, 'quad', 0) : detectCard(ctx.cv, img, px, py, opts.detect);
   const rots = orientations(det);
   const tryRots = opts.firstOnly ? [rots[0]] : rots;
 
