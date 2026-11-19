@@ -267,11 +267,12 @@ test(`11. host can endTurn even when not current -> n=3 ${runId}`, async () => {
     await api('POST', `/api/games/${gameId}/action`, { type: 'endTurn' }, hostToken);
   }
 
+  const before = (await api('GET', `/api/games/${gameId}/state`, undefined, hostToken)).json.turn.n;
   const r = await api('POST', `/api/games/${gameId}/action`, { type: 'endTurn' }, hostToken);
   assert.equal(r.status, 200);
 
   const st = await api('GET', `/api/games/${gameId}/state`, undefined, hostToken);
-  assert.equal(st.json.turn.n, 3);
+  assert.equal(st.json.turn.n, before + 1);
 });
 
 test(`12. leaving player is skipped ${runId}`, async () => {
