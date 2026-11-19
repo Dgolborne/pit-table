@@ -264,12 +264,18 @@ async function main() {
     const top1Correct = cards[res.results[0].cardIndex].name === truthName;
     const top5Correct = res.results.slice(0, 5).some(r => cards[r.cardIndex].name === truthName);
     const pitchOk = truthPitch === undefined || res.pitch.pitch === truthPitch;
+    const matchPitch = cards[res.results[0].cardIndex].pitch;
+    const pitchMatchOk = truthPitch === undefined || matchPitch === truthPitch;
+    const combined = res.pitch.pitch ?? matchPitch;
+    const pitchCombOk = truthPitch === undefined || combined === truthPitch;
 
     results.push({
       s,
       top1: top1Correct,
       top5: top5Correct,
       pitchOk,
+      pitchMatchOk,
+      pitchCombOk,
       method: res.det.method,
       ms: res.ms,
       conf: confidence(res.results),
@@ -303,6 +309,8 @@ async function main() {
     top1: top1Count / n,
     top5: top5Count / n,
     pitchAcc: pitchOkCount / n,
+    pitchMatchAcc: results.filter(r => r.pitchMatchOk).length / n,
+    pitchCombinedAcc: results.filter(r => r.pitchCombOk).length / n,
     quadRate: quadCount / n,
     avgMs,
     p50Ms,

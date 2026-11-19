@@ -8,8 +8,8 @@ export const ART = { x: 0.10, y: 0.15, w: 0.80, h: 0.42 };
 export const ART_SIZE = 224;
 export const MEAN = [0.485, 0.456, 0.406];
 export const STD = [0.229, 0.224, 0.225];
-export let PITCH_STRIP_Y0 = 0.004;
-export let PITCH_STRIP_Y1 = 0.018;
+export let PITCH_STRIP_Y0 = 0.03; // thin pitch-colored line above the name banner
+export let PITCH_STRIP_Y1 = 0.065;
 /** Test hook to tune the pitch strip band. */
 export function setPitchBand(y0, y1) { PITCH_STRIP_Y0 = y0; PITCH_STRIP_Y1 = y1; }
 
