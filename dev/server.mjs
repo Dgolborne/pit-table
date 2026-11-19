@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { gate } from '../lib/gate.js';
 import { readFileSync, existsSync, statSync, createReadStream } from 'node:fs';
 import { join, resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -77,6 +78,20 @@ const server = createServer(async (req, res) => {
   let pathname = decodeURIComponent(url.pathname);
 
   let status = 200;
+
+  // Site password gate (same module as Vercel middleware); off unless SITE_PASSWORD_HASH is set.
+  if (process.env.SITE_PASSWORD_HASH) {
+    const isLogin = pathname === '/__gate' && req.method === 'POST';
+    let body;
+    if (isLogin) { const chunks = []; for await (const c of req) chunks.push(c); body = Buffer.concat(chunks); }
+    const wreq = new Request(url.href, { method: req.method, headers: { cookie: req.headers.cookie || '' }, body });
+    const gated = await gate(wreq, process.env);
+    if (gated) {
+      res.writeHead(gated.status, Object.fromEntries(gated.headers));
+      res.end(Buffer.from(await gated.arrayBuffer()));
+      return;
+    }
+  }
 
   try {
     if (pathname.startsWith('/api/')) {

@@ -8,13 +8,13 @@ STAGE=/mnt/storage/projects/pit-table-deploy
 VERCEL="${VERCEL:-$(ls -d /home/dg/.npm/_npx/*/node_modules/.bin/vercel | head -1)}"
 export HTTPS_PROXY="${HTTPS_PROXY:-http://192.168.1.46:8888}"
 
-[ -z "$(git status --porcelain -- api lib public vercel.json)" ] || { echo "dirty tree; commit first" >&2; exit 1; }
+[ -z "$(git status --porcelain -- api lib public vercel.json middleware.js)" ] || { echo "dirty tree; commit first" >&2; exit 1; }
 for f in public/index/meta.json public/vendor/opencv.js public/models/Xenova/dinov2-small/onnx/model_quantized.onnx; do
   [ -f "$f" ] || { echo "missing $f (run index build / scripts/vendor.mjs)" >&2; exit 1; }
 done
 
 mkdir -p "$STAGE"
-rsync -a --delete --exclude .vercel --exclude package.json "$REPO/api" "$REPO/lib" "$REPO/public" "$REPO/vercel.json" "$STAGE/"
+rsync -a --delete --exclude .vercel --exclude package.json "$REPO/api" "$REPO/lib" "$REPO/public" "$REPO/vercel.json" "$REPO/middleware.js" "$STAGE/"
 UPSTASH_VER=$(node -p "require('$REPO/node_modules/@upstash/redis/package.json').version")
 cat > "$STAGE/package.json" <<JSON
 { "name": "pit-table", "private": true, "type": "module", "engines": { "node": "22.x" },
