@@ -729,3 +729,9 @@ select {
 .tile-pitch .pitch-avail { font-weight: 800; color: #facc15; }
 .pitch-btn { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); cursor: pointer; line-height: 1; padding: 0; }
 #turn-banner { color: var(--text); font-weight: 700; }
+
+/* layout: controls must not widen the grid */
+.room { grid-template-columns: minmax(0, 1fr) 340px; }
+#controls { flex-wrap: wrap; min-width: 0; }
+#sel-camera { max-width: 190px; text-overflow: ellipsis; }
+@media (max-width: 900px) { .room { grid-template-columns: minmax(0, 1fr); } }
