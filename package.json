@@ -11,6 +11,9 @@
   "license": "ISC",
   "type": "module",
   "dependencies": {
-    "@flesh-and-blood/cards": "^7.3.21"
+    "@flesh-and-blood/cards": "^7.3.21",
+    "@huggingface/transformers": "^3.8.1",
+    "@techstark/opencv-js": "^5.0.0-release.1",
+    "sharp": "^0.35.5"
   }
 }
