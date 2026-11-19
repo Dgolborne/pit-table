@@ -1,0 +1,7 @@
+{"phase":"P3-P5 lobby, room, recognition","date":"2026-11-18","host":"PD2 dev stack + Playwright chromium headless, fake y4m cameras",
+ "runs":{
+  "lobby_visual":"screenshots lobby.png/create.png reviewed",
+  "e2e_room_mesh":{"cmd":"MODE=mesh CAMDIR=fakecams-low python tests/e2e_room.py","players":4,"spectators":1,"result":{"tiles":true,"mesh":true,"life":true,"hero":true},"meshSeconds":2.12,"pass":true},
+  "e2e_recog":{"cmd":"python tests/e2e_recog.py","players":2,"hover":"4/4 correct (3 remote owner-side, 1 local)","pin":"correct","pass":true}},
+ "bugs_fixed":["GET calls passed token as body","COEP missing on worker script","Upstash multi() under concurrency -> LPOP count","rtc: unserialized signaling, renegotiation m-line errors, hello restart loop","recognition listeners not attached","ORT warm-up"],
+ "note":"5 browsers with full-res video + ML on 2-core PD2 saturates CPU (load 57); recognition graded in 2-player run."}
