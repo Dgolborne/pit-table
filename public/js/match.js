@@ -2,7 +2,7 @@
 // Isomorphic ES module for card index search and recognition.
 // Runs in Node 22 and browsers (no DOM, no Buffer, no Node APIs).
 
-import { featurize } from './featurize.js';
+import { featurize, normalizeLighting } from './featurize.js';
 import { detectCard, warpCard, orientations, detectCardsInRect, insetQuad } from './detect.js';
 import { hamming64 } from './embed-core.js';
 
@@ -194,6 +194,9 @@ export class CardIndex {
  * @param {{detect?: object, search?: object, firstOnly?: boolean}} [opts]
  * @returns {Promise<{results: Array, det: object, rotation: number, pitch: {pitch: number|null, confidence: number}, canon: object, ms: number}>}
  */
+/** Lighting correction unless opts.normalize === false (eval A/B). */
+const norm = (canon, opts) => (opts.normalize === false ? canon : normalizeLighting(canon));
+
 /** Outline insets tried per detection: 0 = bare card, 0.045 = typical sleeve border (fraction per side). */
 export const SLEEVE_INSETS = [0, 0.045];
 
@@ -210,7 +213,7 @@ export async function recognizeAt(ctx, img, px, py, opts = {}) {
   for (const inset of insets) {
     const quad = inset ? insetQuad(det.quad, inset) : det.quad;
     for (const rot of tryRots) {
-      const canon = warpCard(ctx.cv, img, quad, rot);
+      const canon = norm(warpCard(ctx.cv, img, quad, rot), opts);
       const feat = await featurize(canon, ctx.model);
       const results = ctx.index.search(feat, opts.search);
 
@@ -261,7 +264,7 @@ export async function scanRect(ctx, img, rect, opts = {}) {
   for (const det of dets) {
     let best = null;
     for (const rot of orientations(det)) {
-      const canon = warpCard(ctx.cv, img, det.quad, rot);
+      const canon = norm(warpCard(ctx.cv, img, det.quad, rot), opts);
       const feat = await featurize(canon, ctx.model);
       const results = ctx.index.search(feat, opts.search);
 
