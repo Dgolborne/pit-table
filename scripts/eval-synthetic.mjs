@@ -279,7 +279,7 @@ async function main() {
     });
 
     if (!top1Correct) {
-      failures.push({ s, truthName, predName: cards[res.results[0].cardIndex].name, score: res.results[0].score, method: res.det.method, sceneData: degradedData });
+      failures.push({ s, rot: res.rotation, angle: Math.round(angle), truthName, predName: cards[res.results[0].cardIndex].name, score: res.results[0].score, method: res.det.method, sceneData: degradedData });
     }
   }
 
@@ -315,7 +315,7 @@ async function main() {
 
   // Print up to 15 failure lines
   for (const f of failures.slice(0, 15)) {
-    console.log(`${f.truthName} -> ${f.predName} (${f.score.toFixed(4)}, ${f.method})`);
+    console.log(`${f.truthName} -> ${f.predName} (${f.score.toFixed(4)}, ${f.method}, angle ${f.angle}, rot ${f.rot})`);
   }
 
   // Write summary to test-results/eval-synthetic.json
