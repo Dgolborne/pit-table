@@ -1,8 +1,8 @@
 import { escapeHtml } from './api.js';
-import { loadMat, MatOverlay, calibrate, PitchWatcher, zoneToVideo, ZONES } from './mat.js';
+import { loadMat, MatOverlay, calibrate, ZoneTracker, zoneToVideo, ZONES } from './mat.js';
 
 export class TurnsUI {
-  constructor({ S, act, toast, recognizeSelf, cards }) {
+  constructor({ S, act, toast, recognizeSelf, scanSelf, cards }) {
     this.S = S;
     this.act = act;
     this.toast = toast;
@@ -13,10 +13,12 @@ export class TurnsUI {
     try {
       this.autoPitch = localStorage.getItem('pit:autopitch') !== '0';
     } catch {}
-    this.watcher = new PitchWatcher({
+    // Resources are derived from what is currently on the mat: PITCH stack (gen) and COMBAT CHAIN costs (used).
+    this.watcher = new ZoneTracker({
       recognize: (nx, ny) => recognizeSelf(nx, ny, { detect: { cardW: this._zoneCardW() } }),
+      scan: (rect) => scanSelf(rect, { cardWNorm: this._zoneCardWNorm(), max: 8 }),
       cards,
-      onPitch: (c) => this._autoPitch(c),
+      onState: (st) => this._syncState(st),
     });
     this.isRotatedFn = () => false;
     this._mounted = false;
@@ -282,7 +284,9 @@ export class TurnsUI {
       const detailEl = pitchEl.querySelector('.pitch-detail');
       if (detailEl) {
         detailEl.textContent = `${pitch.gen} pitched · ${pitch.used} used`;
-        const cardList = pitch.cards.map(c => `${c.name} (+${c.pitch})`).join('\n') || 'Nothing pitched yet';
+        const pitched = pitch.cards.map(c => `${c.name} (+${c.pitch})`).join('\n') || 'nothing';
+        const played = (pitch.chain || []).map(c => `${c.name} (cost ${c.cost})`).join('\n') || 'nothing';
+        const cardList = `Pitched:\n${pitched}\n\nCombat chain:\n${played}`;
         detailEl.title = cardList;
       }
 
@@ -308,6 +312,17 @@ export class TurnsUI {
     if (!pid) return '?';
     const seat = this.S.seats?.find(s => s.pid === pid);
     return seat?.name || 'Unknown';
+  }
+
+  _syncState(st) {
+    this.act({ type: 'pitch', op: 'set', gen: st.gen, used: st.used, cards: st.pitchStack, chain: st.chain })
+      .catch((err) => this.toast(err.message || 'Pitch sync failed'));
+  }
+
+  _zoneCardWNorm() {
+    if (!this.mat) return undefined;
+    const zone = zoneToVideo(this.mat, ZONES.pitch);
+    return zone.x1 - zone.x0;
   }
 
   _autoPitch(c) {

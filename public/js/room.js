@@ -126,6 +126,8 @@ async function enterRoom() {
     },
     recognizeSelf: (nx, ny, opts) => S.cardUI._recognizeFrame(
       document.querySelector(`.tile[data-pid="${S.you.pid}"] video`), nx, ny, opts),
+    scanSelf: (rect, opts) => S.cardUI._scanFrame(
+      document.querySelector(`.tile[data-pid="${S.you.pid}"] video`), rect, opts),
   });
   S.turnsUI.setRotatedFn((pid) => S.rotated.has(pid));
   S.turnsUI.mountControls(); // render() hides player-only controls for spectators

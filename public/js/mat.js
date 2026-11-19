@@ -5,7 +5,8 @@
 
 /** Normalized zone rectangles relative to the mat (top-left = top-left of mat). */
 export const ZONES = {
-  combat:   { x0: 0.015, y0: 0.000, x1: 0.985, y1: 0.110 },
+  // Banner strip + the open area under it (cards are taller than the printed strip).
+  combat:   { x0: 0.137, y0: 0.000, x1: 0.861, y1: 0.415 },
   head:     { x0: 0.012, y0: 0.137, x1: 0.124, y1: 0.395 },
   chest:    { x0: 0.012, y0: 0.423, x1: 0.124, y1: 0.681 },
   legs:     { x0: 0.012, y0: 0.709, x1: 0.124, y1: 0.967 },
@@ -304,47 +305,103 @@ export function calibrate(tileEl, { isRotated, onDone, onCancel }) {
 }
 
 /**
- * Watches the pitch zone and reports when a NEW card lands on top.
+ * Pure function implementing the pitch stack rules.
+ * @param {Array<{key:string, name:string, pitch:number}>} stack
+ * @param {string|{key:string, name:string, pitch:number}} obs - 'empty' or observation object
+ * @returns {Array<{key:string, name:string, pitch:number}>} new stack array
  */
-export class PitchWatcher {
+export function applyStackObservation(stack, obs) {
+  if (obs === 'empty') return [];
+
+  const s = [...stack];
+  const topIdx = s.length - 1;
+
+  // If the second-to-top card matches, pop the top (card taken back)
+  if (s.length >= 2 && s[topIdx - 1].key === obs.key) {
+    s.pop();
+    return s;
+  }
+
+  // If the current top matches, do nothing
+  if (s.length > 0 && s[topIdx].key === obs.key) {
+    return s;
+  }
+
+  // If a deeper entry has that key, truncate to that entry
+  const deepIdx = s.findIndex(entry => entry.key === obs.key);
+  if (deepIdx !== -1) {
+    s.length = deepIdx + 1;
+    return s;
+  }
+
+  // Otherwise push the new card
+  s.push({ key: obs.key, name: obs.name, pitch: obs.pitch });
+  return s;
+}
+
+/**
+ * Derives a player's resources from what is currently on their mat.
+ */
+export class ZoneTracker {
   /**
    * @param {{
    *   recognize: (nx:number, ny:number) => Promise<any|null>,
-   *   cards: Array<{name:string, pitch?:number}>,
-   *   onPitch: ({name:string, pitch:number, cardIndex:number}) => void,
+   *   scan: (rectNorm:{x0:number,y0:number,x1:number,y1:number}) => Promise<any|null>,
+   *   cards: Array<{name:string, pitch?:number, cost?:number}>,
+   *   onState: ({gen:number, used:number, pitchStack:Array<{name:string,pitch:number}>, chain:Array<{name:string,cost:number}>}) => void,
    *   intervalMs?: number
    * }} opts
    */
-  constructor({ recognize, cards, onPitch, intervalMs = 2500 }) {
+  constructor({ recognize, scan, cards, onState, intervalMs = 2000 }) {
     this.recognize = recognize;
+    this.scan = scan;
     this.cards = cards;
-    this.onPitch = onPitch;
+    this.onState = onState;
     this.intervalMs = intervalMs;
     this.mat = null;
     this.active = false;
     this.timer = null;
     this.busy = false;
-    this.lastStable = null;
-    this.candidate = null;
-    this.count = 0;
+
+    // Pitch stack state
+    this.pitchStack = [];
+    this.lastPitchObs = null;
+    this.candidatePitchObs = null;
+    this.pitchCount = 0;
+
+    // Combat chain state
+    this.chain = [];
+    this.lastChainKey = null;
+    this.candidateChainKey = null;
+    this.chainCount = 0;
+
+    // Emission tracking
+    this.lastEmitted = null;
   }
+
+  /** Set the mat calibration. @param {{tl:[number,number],br:[number,number]}} mat */
+  setMat(mat) { this.mat = mat; }
 
   /** Start/stop the watch loop. */
   setActive(bool) {
     if (bool === this.active) return;
     this.active = bool;
     if (bool) {
-      this.lastStable = null;
-      this.candidate = null;
-      this.count = 0;
+      // Reset all state on activation
+      this.pitchStack = [];
+      this.lastPitchObs = null;
+      this.candidatePitchObs = null;
+      this.pitchCount = 0;
+      this.chain = [];
+      this.lastChainKey = null;
+      this.candidateChainKey = null;
+      this.chainCount = 0;
+      this.lastEmitted = null;
       this._loop();
     } else {
       if (this.timer) { clearTimeout(this.timer); this.timer = null; }
     }
   }
-
-  /** Set the mat calibration. @param {{tl:[number,number],br:[number,number]}} mat */
-  setMat(mat) { this.mat = mat; }
 
   /** Stop watching and clear timers. */
   stop() { this.setActive(false); }
@@ -361,38 +418,100 @@ export class PitchWatcher {
     this.busy = true;
     try {
       if (this.mat) {
+        // --- Pitch zone: recognize top card ---
         const [nx, ny] = zoneCenter(this.mat, 'pitch');
         const r = await this.recognize(nx, ny);
-        let key;
-        let pitchVal = 0;
-        let top = null;
-        if (r && r.results && r.results.length && (r.conf ?? 0) >= 0.25) {
-          top = r.results[0];
+
+        let pitchObs;
+        if (!r || !r.results || r.results.length === 0 || (r.conf ?? 0) < 0.25) {
+          pitchObs = 'empty';
+        } else {
+          const top = r.results[0];
           const card = this.cards[top.cardIndex];
-          pitchVal = r.pitch?.pitch || (card && card.pitch) || 0;
-          key = `${card ? card.name : '?'}|${pitchVal}|${top.image}`;
-        } else {
-          key = 'empty';
+          const pitchVal = r.pitch?.pitch || (card && card.pitch) || 0;
+          const name = card ? card.name : '?';
+          const key = `${name}|${pitchVal}|${top.image}`;
+          pitchObs = { key, name, pitch: pitchVal };
         }
-        if (key === this.candidate) {
-          this.count++;
+
+        // Debounce pitch observation
+        if (pitchObs === this.candidatePitchObs || (typeof pitchObs === 'object' && typeof this.candidatePitchObs === 'object' && pitchObs.key === this.candidatePitchObs.key)) {
+          this.pitchCount++;
         } else {
-          this.candidate = key;
-          this.count = 1;
+          this.candidatePitchObs = pitchObs;
+          this.pitchCount = 1;
         }
-        if (this.count === 2 && key !== this.lastStable) {
-          this.lastStable = key;
-          if (key !== 'empty' && pitchVal > 0 && top) {
-            const card = this.cards[top.cardIndex];
-            this.onPitch({ name: card ? card.name : '?', pitch: pitchVal, cardIndex: top.cardIndex });
+
+        if (this.pitchCount >= 2) {
+          const stablePitchObs = this.candidatePitchObs;
+          if (stablePitchObs !== this.lastPitchObs) {
+            this.lastPitchObs = stablePitchObs;
+            this.pitchStack = applyStackObservation(this.pitchStack, stablePitchObs);
           }
+        }
+
+        // --- Combat chain: scan all cards ---
+        const combatRect = zoneToVideo(this.mat, ZONES.combat);
+        const s = await this.scan(combatRect);
+
+        let chainEntries = [];
+        if (s && s.cards) {
+          for (const c of s.cards) {
+            if ((c.conf ?? 0) >= 0.25) {
+              const card = this.cards[c.cardIndex];
+              const name = card ? card.name : '?';
+              const cost = (card && card.cost != null) ? card.cost : 0;
+              chainEntries.push({ name, cost });
+            }
+          }
+        }
+        // Sort for stable comparison
+        chainEntries.sort((a, b) => {
+          const ka = `${a.name}|${a.cost}`;
+          const kb = `${b.name}|${b.cost}`;
+          return ka < kb ? -1 : ka > kb ? 1 : 0;
+        });
+        const chainKey = chainEntries.map(e => `${e.name}|${e.cost}`).join(',');
+
+        // Debounce chain observation
+        if (chainKey === this.candidateChainKey) {
+          this.chainCount++;
+        } else {
+          this.candidateChainKey = chainKey;
+          this.chainCount = 1;
+        }
+
+        if (this.chainCount >= 2) {
+          const stableChainKey = this.candidateChainKey;
+          if (stableChainKey !== this.lastChainKey) {
+            this.lastChainKey = stableChainKey;
+            // Rebuild chain from the sorted entries
+            this.chain = chainEntries.map(e => ({ name: e.name, cost: e.cost }));
+          }
+        }
+
+        // --- Derive state and emit if changed ---
+        const gen = this.pitchStack.reduce((sum, entry) => sum + (entry.pitch || 0), 0);
+        const used = this.chain.reduce((sum, entry) => sum + (entry.cost || 0), 0);
+        const pitchStackOut = this.pitchStack.map(e => ({ name: e.name, pitch: e.pitch }));
+        const chainOut = this.chain.map(e => ({ name: e.name, cost: e.cost }));
+
+        const stateObj = { gen, used, pitchStack: pitchStackOut, chain: chainOut };
+        const stateJson = JSON.stringify(stateObj);
+
+        if (this.lastEmitted === null || stateJson !== this.lastEmitted) {
+          this.lastEmitted = stateJson;
+          this.onState({ gen, used, pitchStack: pitchStackOut, chain: chainOut });
         }
       }
     } catch (err) {
-      console.warn('PitchWatcher tick error:', err);
+      console.warn('ZoneTracker tick error:', err);
     } finally {
       this.busy = false;
       this._loop();
     }
   }
 }
+
+/** Backwards-compat alias. */
+export const PitchWatcher = ZoneTracker;
