@@ -104,6 +104,9 @@ async function main() {
       continue;
     }
 
+    // Skip reports written by the automated tests unless asked for
+    if (meta.test && !process.argv.includes('--include-tests')) continue;
+
     // Verdict filter
     if (args.verdict !== 'all' && meta.verdict !== args.verdict) {
       continue;

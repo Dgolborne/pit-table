@@ -217,7 +217,8 @@ export async function recognizeAt(ctx, img, px, py, opts = {}) {
   // Hypotheses: best outline (bare, then sleeve inset), then runner-up outlines. Later ones only run while
   // the best match so far is unconfident, so a confident first match costs nothing extra.
   const hyps = (det.method !== 'box' ? (opts.insets ?? SLEEVE_INSETS) : [0]).map((inset) => ({ d: det, inset }));
-  if (opts.alts !== false) for (const a of det.alts ?? []) hyps.push({ d: a, inset: 0 });
+  // Runner-up outlines are opt-in: no measurable gain in eval.
+  if (opts.alts === true) for (const a of det.alts ?? []) hyps.push({ d: a, inset: 0 });
   let best = null;
   for (const h of hyps) {
     if (best && confidence(best.results) >= (opts.insetBelowConf ?? 0.5)) break;

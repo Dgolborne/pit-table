@@ -335,7 +335,7 @@ test(`feedback stores report with frame ${runId}`, async () => {
     kind: 'report',
     who: 'viewer',
     verdict: 'down',
-    meta: { predName: 'Test Card', results: [] },
+    meta: { predName: 'Test Card', results: [], test: true },
     frame: 'data:image/jpeg;base64,' + Buffer.from('fake-jpeg-bytes').toString('base64'),
   }, hostToken);
   assert.equal(r.status, 200);

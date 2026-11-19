@@ -37,6 +37,8 @@ function parseArgs(argv) {
     else if (a === '--norm') args.norm = true;
     else if (a === '--oracle-quad') args.oracleQuad = true;
     else if (a === '--yolo') args.yolo = argv[++i];
+    else if (a === '--size-hint') args.sizeHint = true;
+    else if (a === '--alts') args.alts = true;
     else if (a === '--k') args.k = parseInt(argv[++i], 10);
     else if (a === '--insets') args.insets = argv[++i].split(',').map(Number);
   }
@@ -289,7 +291,7 @@ async function main() {
     // 6. Recognize
     const sceneObj = { data: degradedData, width: SW, height: SH };
     const box = yoloSession ? pickBox(await detectBoxes(ort, yoloSession, sceneObj), px, py) : null;
-    const res = await recognizeAt({ cv, model, index }, sceneObj, px, py, { detect: { cardW: args.hard ? detW : cw }, normalize: !!args.norm, search: { k: args.k ?? 5 }, oracleCorners: args.oracleQuad ? targetCorners : undefined, box, ...(args.insets ? { insets: args.insets } : {}) });
+    const res = await recognizeAt({ cv, model, index }, sceneObj, px, py, { detect: args.sizeHint ? { cardW: args.hard ? detW : cw } : {}, alts: !!args.alts, normalize: !!args.norm, search: { k: args.k ?? 5 }, oracleCorners: args.oracleQuad ? targetCorners : undefined, box, ...(args.insets ? { insets: args.insets } : {}) });
 
     // 7. Evaluate
     const top1Correct = cards[res.results[0].cardIndex].name === truthName;
