@@ -44,3 +44,11 @@ Client generates `pid` (random 16+ char [A-Za-z0-9_-]) once, stored in localStor
 ## Constants
 FORMATS = ['Ultimate Pit Fight', 'Blitz', 'Classic Constructed', 'Living Legend', 'Silver Age', 'Draft', 'Sealed', 'Open']
 LANGUAGES = ['English', 'Spanish', 'Portuguese', 'French', 'German', 'Italian', 'Japanese', 'Other']
+
+## v2 additions: turns + pitch (2026-11-18)
+Keys: `pit:g:{id}:turn` STRING JSON `{order:[pid...], dir: 1|-1, idx, n, startedAt}` (absent until started). `pit:g:{id}:pitch` HASH pid -> JSON `{gen, used, cards:[{name, pitch}]}` (missing = zeros). Both get TTL like other keys.
+State response adds `turn: {order, dir, idx, n, current: pid|null} | null` and per seat `pitch: {gen, used, avail, cards}` (avail = gen - used).
+Actions:
+- `{type:'start'}` (host only; requires >= 2 seated): order = seated pids sorted by seat index; dir = random ±1 (crypto.randomInt); if dir = -1 order is reversed; idx = random start; n = 1; resets all pitch; sets startedAt if empty. Log 'turn' text `Game started — ${name} goes first (${dir===1?'clockwise':'counter-clockwise'})`. Calling again restarts.
+- `{type:'endTurn'}` (current player or host; 409 not_started if no turn): reset pitch of the ending player to zeros; advance idx = (idx+1) % order.length skipping pids that are no longer seated (drop them from order); n += 1; log 'turn' `Turn ${n}: ${name}`.
+- `{type:'pitch', op, target?}` target defaults to self; seated players may edit any seated target (shared table, like life). ops: `add` with `card:{name (<=80), pitch: 0..3}` -> gen += pitch, cards.push (max 20 kept); `gain` with `amount` int 1..9 -> gen += amount; `use` with `amount` int 1..20 -> used += amount (used may not exceed gen + 20); `undoUse` amount -> used = max(0, used-amount); `reset` -> zeros. Returns {ok, pitch, seq}. Log 'pitch' entries only for add/use (`Bob pitched Lunging Press (+1)`, `Bob spent 3`).
