@@ -87,13 +87,13 @@ export class Mesh {
         if (state === 'connected') {
           this._applyEncoding(peer);
         } else if (state === 'failed' && peer.initiator) {
-          this._enqueue(pid, () => this._offer(pid, { iceRestart: true }));
+          this._freshRestart(pid);
         } else if (state === 'disconnected' && peer.initiator) {
           clearTimeout(peer.timers.disconnectedTimer);
           peer.timers.disconnectedTimer = setTimeout(() => {
             try {
               if (pc.connectionState === 'disconnected') {
-                this._enqueue(pid, () => this._offer(pid, { iceRestart: true }));
+                if (this.peers.get(pid) === peer) this._freshRestart(pid);
               }
             } catch (err) {
               console.warn('[rtc]', pid, err);
@@ -198,11 +198,8 @@ export class Mesh {
 
       peer.timers.offerRetryTimer = setTimeout(() => {
         try {
-          if (peer.pc.signalingState === 'have-local-offer' && peer.retries++ < 5) {
-            this._enqueue(pid, async () => {
-              if (peer.pc.signalingState === 'have-local-offer') await peer.pc.setLocalDescription({ type: 'rollback' });
-              await this._offer(pid, opts);
-            });
+          if (peer.pc.signalingState === 'have-local-offer') {
+            if (this.peers.get(pid) === peer) this._freshRestart(pid);
           }
         } catch (err) {
           console.warn('[rtc]', pid, err);
@@ -261,7 +258,8 @@ export class Mesh {
 
       if (desc.type === 'offer') {
         if (peer && peer.initiator) return; // We are the initiator, ignore their offer.
-        if (peer && peer.remoteSid && data.sid && peer.remoteSid !== data.sid) {
+        if (peer && peer.remoteSid === data.sid && peer.pc.remoteDescription) return; // duplicate
+        if (peer && (peer.remoteSid !== data.sid || peer.pc.remoteDescription)) {
           this._closePeer(fromPid); // remote reloaded: fresh pc (DTLS fingerprint changed)
           peer = null;
         }
@@ -302,7 +300,12 @@ export class Mesh {
         if (peer.pc.signalingState !== 'have-local-offer') return;
 
         clearTimeout(peer.timers.offerRetryTimer);
-        await peer.pc.setRemoteDescription(desc);
+        try {
+          await peer.pc.setRemoteDescription(desc);
+        } catch (err) {
+          console.warn('[rtc]', fromPid, 'answer rejected, restarting', err && err.message);
+          this._freshRestart(fromPid);
+        }
       }
     } catch (err) {
       console.warn('[rtc]', fromPid, err);
@@ -380,6 +383,17 @@ export class Mesh {
    * Restart a peer connection.
    * @param {string} pid
    */
+  /** Initiator: replace the pc entirely (new session id) instead of renegotiating. Max 8 per minute. */
+  _freshRestart(pid) {
+    const now = Date.now();
+    const hist = (this._restarts ||= new Map()).get(pid) || [];
+    const recent = hist.filter((t) => now - t < 60000);
+    if (recent.length >= 8) return;
+    recent.push(now);
+    this._restarts.set(pid, recent);
+    this.restartPeer(pid);
+  }
+
   restartPeer(pid) {
     this._closePeer(pid);
     const peer = this._ensurePeer(pid);

@@ -317,7 +317,7 @@ async function heartbeat() {
       (S.seats.some(s => s.pid === p) || S.spectators.some(s => s.pid === p)));
     S.mesh?.sync(peers);
   } catch { /* ignore */ }
-  S.timers.hb = setTimeout(heartbeat, 8000);
+  S.timers.hb = setTimeout(heartbeat, 5000);
 }
 
 async function signalPoll() {
