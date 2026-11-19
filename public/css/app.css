@@ -744,3 +744,8 @@ select {
 .seat.has-art { background-size: 180% auto; background-position: 50% 22%; border-radius: 8px; margin: 3px; }
 .seat.has-art .avatar { width: 30px; height: 30px; font-size: 13px; }
 .seat.has-art .name, .seat.has-art small { text-shadow: 0 1px 4px #000; color: #fff; }
+
+.seats { height: 160px; grid-auto-rows: 1fr; overflow: hidden; }
+.seat { min-height: 0; overflow: hidden; gap: 3px; padding: 4px; }
+.seat small, .seat .name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; text-align: center; }
+.seat-empty svg { width: 18px; height: 18px; }
