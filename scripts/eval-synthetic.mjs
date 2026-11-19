@@ -8,6 +8,7 @@ import url from 'node:url';
 
 import { loadModel, CANON_W, CANON_H } from '../public/js/featurize.js';
 import { CardIndex, recognizeAt, confidence } from '../public/js/match.js';
+import { sleeveCard, lighting, glare, randomQuad } from './lib/augment.mjs';
 
 const __filename = url.fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -31,6 +32,7 @@ function parseArgs(argv) {
     else if (a === '--seed') args.seed = parseInt(argv[++i], 10);
     else if (a === '--distractors') args.distractors = parseInt(argv[++i], 10);
     else if (a === '--save-fails') args.saveFails = argv[++i];
+    else if (a === '--hard') args.hard = true;
   }
   return args;
 }
@@ -200,10 +202,20 @@ async function main() {
     if (rng() < 0.3) angle += 180;
     if (rng() < 0.1) angle += 90;
 
-    const targetCorners = computeCorners(cx, cy, cw, ch, angle);
-
-    // Load and paste target card
-    const targetImg = await loadCardImage(image);
+    // Hard mode: sleeved (70%), any angle, stronger perspective. Sleeve grows the physical card.
+    let targetImg = await loadCardImage(image);
+    let sleeved = false;
+    if (args.hard && rng() < 0.7) { targetImg = sleeveCard(targetImg, rng); sleeved = true; }
+    let detW = cw, detH = ch;
+    let targetCorners;
+    if (args.hard) {
+      const scale = sleeved ? 1.07 : 1;
+      detW = cw * scale; detH = ch * scale;
+      const q = randomQuad(cx, cy, detW, detH, rng, { anyAngle: true, persp: 0.08 });
+      targetCorners = q.corners; angle = q.angle;
+    } else {
+      targetCorners = computeCorners(cx, cy, cw, ch, angle);
+    }
     pasteCard(sceneData, targetImg, targetCorners);
 
     // Distractors
@@ -217,7 +229,8 @@ async function main() {
         const dCh = dCw * 88 / 63;
         const dAngle = rand(-12, 12);
         const dCorners = computeCorners(dcx, dcy, dCw, dCh, dAngle);
-        const dImg = await loadCardImage(dImage);
+        let dImg = await loadCardImage(dImage);
+        if (args.hard && rng() < 0.7) dImg = sleeveCard(dImg, rng);
         pasteCard(sceneData, dImg, dCorners);
       }
     }
@@ -237,9 +250,16 @@ async function main() {
       }
     }
 
+    // Hard mode: realistic lighting (temperature, gamma, exposure, uneven light, noise) + specular glare.
+    let finalScene = sceneData;
+    if (args.hard) {
+      const lit = glare(lighting({ data: sceneData, width: SW, height: SH }, rng), rng);
+      finalScene = lit.data;
+    }
+
     // Gaussian blur via cv
     const srcMat = new cv.Mat(SH, SW, cv.CV_8UC4);
-    srcMat.data.set(sceneData);
+    srcMat.data.set(finalScene);
     const ksize = 0; // auto
     cv.GaussianBlur(srcMat, srcMat, new cv.Size(ksize, ksize), sigma, sigma, cv.BORDER_DEFAULT);
 
@@ -258,7 +278,7 @@ async function main() {
 
     // 6. Recognize
     const sceneObj = { data: degradedData, width: SW, height: SH };
-    const res = await recognizeAt({ cv, model, index }, sceneObj, px, py, { detect: { cardW: cw } });
+    const res = await recognizeAt({ cv, model, index }, sceneObj, px, py, { detect: { cardW: args.hard ? detW : cw } });
 
     // 7. Evaluate
     const top1Correct = cards[res.results[0].cardIndex].name === truthName;
@@ -271,6 +291,7 @@ async function main() {
 
     results.push({
       s,
+      sleeved,
       top1: top1Correct,
       top5: top5Correct,
       pitchOk,
@@ -304,8 +325,12 @@ async function main() {
   const meanConfCorrect = correctResults.length ? correctResults.reduce((a, b) => a + b.conf, 0) / correctResults.length : 0;
   const meanConfWrong = wrongResults.length ? wrongResults.reduce((a, b) => a + b.conf, 0) / wrongResults.length : 0;
 
+  const sub = (f) => { const r = results.filter(f); return r.length ? { n: r.length, top1: r.filter(x => x.top1).length / r.length } : null; };
   const summary = {
     n,
+    hard: !!args.hard,
+    sleeved: sub(r => r.sleeved),
+    unsleeved: sub(r => !r.sleeved),
     top1: top1Count / n,
     top5: top5Count / n,
     pitchAcc: pitchOkCount / n,
