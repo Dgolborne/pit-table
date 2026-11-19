@@ -1,0 +1,22 @@
+// Debug: rerun eval scene generation for one sample index and dump canon + scores. Usage: node debug-one.mjs <scene.jpg> <px> <py> <truthImage>
+import * as T from '@huggingface/transformers';
+import sharp from 'sharp';
+import cvModule from '@techstark/opencv-js';
+import { readFile } from 'node:fs/promises';
+import { loadModel, featurize, canonFromRGBA } from '../../public/js/featurize.js';
+import { CardIndex, recognizeAt } from '../../public/js/match.js';
+const cv = await (async () => { let m = cvModule; if (m instanceof Promise) m = await m; else if (!m.Mat) await new Promise(r => { m.onRuntimeInitialized = r; }); return m; })();
+const [scene, px, py, truth] = process.argv.slice(2);
+const index = await CardIndex.load(n => readFile('cache/spike-index/' + n).then(b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)));
+const model = await loadModel(T);
+const { data, info } = await sharp(scene).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+const res = await recognizeAt({ cv, model, index }, { data: new Uint8ClampedArray(data), width: info.width, height: info.height }, +px, +py);
+console.log('det', JSON.stringify(res.det), 'rot', res.rotation);
+console.log(res.results.map(r => `${r.image} s=${r.score.toFixed(3)} art=${r.cosArt.toFixed(3)} full=${r.cosFull.toFixed(3)} ham=${r.ham}`).join('\n'));
+await sharp(Buffer.from(res.canon.data), { raw: { width: res.canon.width, height: res.canon.height, channels: 4 } }).png().toFile('test-results/canon.png');
+const t = await sharp(`cache/img/${truth}.webp`).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+const ft = await featurize(canonFromRGBA(new Uint8ClampedArray(t.data), t.info.width, t.info.height), model);
+const fq = await featurize(res.canon, model);
+const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+const row = index.meta.entries.findIndex(e => e[0] === truth);
+console.log('truth row', row, 'query-vs-truth art', dot(fq.art, ft.art).toFixed(3), 'full', dot(fq.full, ft.full).toFixed(3));
