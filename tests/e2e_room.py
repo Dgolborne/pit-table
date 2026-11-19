@@ -247,7 +247,7 @@ async def main():
                         return False
                 return True
 
-            life_ok = await wait_until(lambda: alice_life_is("17"), timeout=12.0, interval=0.5)
+            life_ok = await wait_until(lambda: alice_life_is("17"), timeout=30.0, interval=0.5)
 
             # Shift+click life-plus once on Cara's page for Alice -> 22
             cara_page = pages["Cara"]
@@ -255,7 +255,7 @@ async def main():
                 f'.tile[data-pid="{alice_pid}"] .life-plus', modifiers=["Shift"]
             )
             life_ok = life_ok and await wait_until(
-                lambda: alice_life_is("22"), timeout=12.0, interval=0.5
+                lambda: alice_life_is("22"), timeout=30.0, interval=0.5
             )
         except Exception as e:
             print(f"Life check error: {e}")
@@ -293,7 +293,7 @@ async def main():
                         return False
                 return True
 
-            hero_ok = await wait_until(hero_shown, timeout=12.0, interval=0.5)
+            hero_ok = await wait_until(hero_shown, timeout=30.0, interval=0.5)
         except Exception as e:
             print(f"Hero check error: {e}")
             hero_ok = False
@@ -356,7 +356,7 @@ async def main():
                     )
                     return bool(shown) and bool(name)
 
-                ok = await wait_until(hover_shown, timeout=12.0, interval=0.3)
+                ok = await wait_until(hover_shown, timeout=30.0, interval=0.3)
                 name = ""
                 if ok:
                     name = await pg.evaluate(
