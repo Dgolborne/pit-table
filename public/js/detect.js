@@ -115,9 +115,13 @@ export function detectCard(cv, img, px, py, opts = {}) {
               const dist = cv.pointPolygonTest(quadMat, new cv.Point(px - x0, py - y0), false);
               if (dist < 0) continue;
 
-              // Largest qualifying quad: smallest would pick the card's inner art/text frames.
-              if (!best || area > best.area) {
-                best = { area, corners: quadPts };
+              // With a known card size (e.g. the PITCH zone) pick the quad closest to one card: on an
+              // offset stack the union outline is bigger than the top card. Otherwise the largest
+              // qualifying quad (the smallest would be the card's inner art/text frame).
+              const expected = opts.cardW ? (opts.cardW * opts.cardW) / CARD_ASPECT : 0;
+              const score = expected ? -Math.abs(Math.log(area / expected)) : area;
+              if (!best || score > best.score) {
+                best = { area, score, corners: quadPts };
               }
             } finally {
               quadMat.delete();
