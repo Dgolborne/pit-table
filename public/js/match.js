@@ -211,6 +211,8 @@ export async function recognizeAt(ctx, img, px, py, opts = {}) {
   const insets = det.method === 'quad' ? (opts.insets ?? SLEEVE_INSETS) : [0];
   let best = null;
   for (const inset of insets) {
+    // Adaptive: only pay for the sleeve crop when the bare crop isn't already a confident match.
+    if (inset && best && confidence(best.results) >= (opts.insetBelowConf ?? 0.5)) break;
     const quad = inset ? insetQuad(det.quad, inset) : det.quad;
     for (const rot of tryRots) {
       const canon = norm(warpCard(ctx.cv, img, quad, rot), opts);
