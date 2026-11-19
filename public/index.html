@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pit Table — Flesh and Blood webcam tables</title>
+  <meta name="description" content="Create or join Flesh and Blood tables with friends. Point a webcam at your playmat and play.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 4 L58 32 L32 60 L6 32 Z' fill='%23a855f7'/%3E%3Cpath d='M32 14 L48 32 L32 50 L16 32 Z' fill='%236366f1'/%3E%3Cpath d='M32 20 L32 44 M24 32 L40 32' stroke='%23ffffff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@1.0.2/css/bulma.min.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" defer></script>
+</head>
+<body>
+  <nav class="navbar pt-nav">
+    <div class="navbar-brand">
+      <a class="navbar-item pt-logo" href="/">PIT TABLE</a>
+      <div class="navbar-menu">
+        <a class="navbar-item" href="/">Lobby</a>
+        <a class="navbar-item" id="btn-how" href="#">How it works</a>
+      </div>
+    </div>
+    <div class="navbar-end">
+      <button id="btn-name" class="pt-chip">
+        <i data-lucide="user"></i>
+        <span id="name-label">Set name</span>
+      </button>
+    </div>
+  </nav>
+
+  <section class="section">
+    <div class="container">
+      <div class="has-text-centered">
+        <h1 class="hero-title">Ready to <span class="grad-text">Fight</span>?</h1>
+        <p class="pt-muted mt-2">Create or join Flesh and Blood tables with friends. Point a webcam at your playmat and play.</p>
+      </div>
+
+      <div id="stats" class="stats-row is-justify-content-center mt-4">
+        <span class="stat"><i data-lucide="swords"></i><b id="stat-tables">0</b> tables</span>
+        <span class="stat" style="color:var(--ok)"><i data-lucide="users"></i><b id="stat-playing">0</b> playing</span>
+        <span class="stat"><i data-lucide="wifi"></i><b id="stat-online">0</b> online</span>
+      </div>
+
+      <div class="toolbar pt-panel p-3 my-5">
+        <button id="btn-create" class="button btn-grad"><i data-lucide="plus"></i> Create Game</button>
+        <button id="btn-join-code" class="button btn-ghost"><i data-lucide="link"></i> Join by link</button>
+        <div class="is-flex-grow-1"></div>
+        <div class="select">
+          <select id="f-format">
+            <option value="">All Formats</option>
+          </select>
+        </div>
+        <div class="select">
+          <select id="f-status">
+            <option value="">All Tables</option>
+            <option value="open">Open seats</option>
+            <option value="playing">In progress</option>
+          </select>
+        </div>
+        <div class="select">
+          <select id="f-language">
+            <option value="">All Languages</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="games" class="games-grid"></div>
+      <div id="empty" class="has-text-centered pt-muted py-6 is-hidden">No public tables yet — create one!</div>
+    </div>
+  </section>
+
+  <!-- Create modal -->
+  <div id="modal-create" class="modal">
+    <div class="modal-background"></div>
+    <div class="modal-card">
+      <header class="modal-card-head">
+        <p class="modal-card-title">Create a New Game</p>
+        <button class="delete" data-close aria-label="close"></button>
+      </header>
+      <section class="modal-card-body">
+        <p class="pt-muted mb-4">Configure your table and invite your friends to play.</p>
+        <form id="form-create">
+          <div class="field">
+            <label class="label">Visibility</label>
+            <div class="segmented">
+              <button type="button" data-vis="private" class="is-active"><i data-lucide="lock"></i> Private</button>
+              <button type="button" data-vis="public"><i data-lucide="globe"></i> Public</button>
+            </div>
+          </div>
+
+          <div class="columns is-vcentered">
+            <div class="column">
+              <div class="field">
+                <label class="label" for="c-name">Name</label>
+                <input id="c-name" class="input" type="text" placeholder="Friday Pit Fight" maxlength="40">
+              </div>
+            </div>
+            <div class="column">
+              <div class="field">
+                <label class="label" for="c-format">Format</label>
+                <div class="select is-fullwidth">
+                  <select id="c-format"></select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="label" for="c-desc">Description</label>
+            <textarea id="c-desc" class="textarea" maxlength="300" placeholder="House rules, Discord, deck power level…"></textarea>
+          </div>
+
+          <div class="columns is-vcentered">
+            <div class="column">
+              <div class="field">
+                <label class="label" for="c-seats">Seat limit</label>
+                <div class="select is-fullwidth">
+                  <select id="c-seats">
+                    <option value="2">2</option>
+                    <option value="3">3</option>
+                    <option value="4" selected>4</option>
+                    <option value="5">5</option>
+                    <option value="6">6</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+            <div class="column">
+              <div class="field">
+                <label class="label" for="c-language">Language</label>
+                <div class="select is-fullwidth">
+                  <select id="c-language"></select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="switch-row">
+            <span>Spectators</span><label class="toggle"><input type="checkbox" id="c-spectators" checked><span class="knob"></span></label>
+          </div>
+          <div class="switch-row">
+            <span>Allow spectator chat</span><label class="toggle"><input type="checkbox" id="c-spectator-chat" checked><span class="knob"></span></label>
+          </div>
+          <div class="switch-row">
+            <span>Password</span><label class="toggle"><input type="checkbox" id="c-has-password"><span class="knob"></span></label>
+          </div>
+
+          <div id="c-password-field" class="field is-hidden">
+            <label class="label" for="c-password">Password</label>
+            <input id="c-password" class="input" type="password" maxlength="64" autocomplete="new-password">
+          </div>
+
+          <div class="field">
+            <label class="label" for="c-player-name">Your name</label>
+            <input id="c-player-name" class="input" type="text" maxlength="24" required>
+          </div>
+
+          <p id="c-error" class="help is-danger"></p>
+        </form>
+      </section>
+      <footer class="modal-card-foot">
+        <button class="button btn-ghost" data-close>Cancel</button>
+        <button id="c-submit" class="button btn-grad"><i data-lucide="trophy"></i> Create Game</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Password modal -->
+  <div id="modal-password" class="modal">
+    <div class="modal-background"></div>
+    <div class="modal-card">
+      <header class="modal-card-head">
+        <p class="modal-card-title" id="pw-title">Password required</p>
+        <button class="delete" data-close aria-label="close"></button>
+      </header>
+      <section class="modal-card-body">
+        <div class="field">
+          <input id="pw-input" class="input" type="password" placeholder="Table password">
+          <p id="pw-error" class="help is-danger"></p>
+        </div>
+      </section>
+      <footer class="modal-card-foot">
+        <button class="button btn-ghost" data-close>Cancel</button>
+        <button id="pw-submit" class="button btn-grad">Join</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Name modal -->
+  <div id="modal-name" class="modal">
+    <div class="modal-background"></div>
+    <div class="modal-card">
+      <header class="modal-card-head">
+        <p class="modal-card-title">What should we call you?</p>
+        <button class="delete" data-close aria-label="close"></button>
+      </header>
+      <section class="modal-card-body">
+        <div class="field">
+          <input id="name-input" class="input" type="text" maxlength="24" placeholder="Your name">
+        </div>
+      </section>
+      <footer class="modal-card-foot">
+        <button id="name-submit" class="button btn-grad">Save</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Join by code modal -->
+  <div id="modal-join-code" class="modal">
+    <div class="modal-background"></div>
+    <div class="modal-card">
+      <header class="modal-card-head">
+        <p class="modal-card-title">Join by link or code</p>
+        <button class="delete" data-close aria-label="close"></button>
+      </header>
+      <section class="modal-card-body">
+        <div class="field">
+          <input id="code-input" class="input" type="text" placeholder="Paste invite link or table code">
+          <p id="code-error" class="help is-danger"></p>
+        </div>
+      </section>
+      <footer class="modal-card-foot">
+        <button class="button btn-ghost" data-close>Cancel</button>
+        <button id="code-submit" class="button btn-grad">Go</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- How it works modal -->
+  <div id="modal-how" class="modal">
+    <div class="modal-background"></div>
+    <div class="modal-card">
+      <header class="modal-card-head">
+        <p class="modal-card-title">How it works</p>
+        <button class="delete" data-close aria-label="close"></button>
+      </header>
+      <section class="modal-card-body">
+        <ol class="content">
+          <li>Create or join a table.</li>
+          <li>Point an overhead webcam at your playmat (1080p, avoid glare).</li>
+          <li>Hover any card on someone's camera to identify it, click to pin.</li>
+          <li>Track life with −/+ (shift = 5) — shared with everyone.</li>
+          <li>Invite friends with the link (password optional).</li>
+        </ol>
+      </section>
+    </div>
+  </div>
+
+  <footer class="has-text-centered pt-muted is-small py-6">
+    Pit Table is a fan-made tool. Card data &amp; images from FaBrary / Legend Story Studios. Not affiliated.
+  </footer>
+
+  <script type="module" src="/js/lobby.js"></script>
+</body>
+</html>
