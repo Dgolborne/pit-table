@@ -90,11 +90,7 @@ export function detectCard(cv, img, px, py, opts = {}) {
               const rect = cv.minAreaRect(c);
               const rectArea = rect.size.width * rect.size.height;
               if (rectArea > 0 && area / rectArea > 0.85) {
-                const pts = rect.points();
-                quadPts = [];
-                for (let j = 0; j < 4; j++) {
-                  quadPts.push([pts[j].x, pts[j].y]);
-                }
+                quadPts = rotatedRectCorners(rect);
               }
             }
 
@@ -247,4 +243,16 @@ export function warpCard(cv, img, quad, rotation = 0) {
  */
 export function orientations(det) {
   return det.landscape ? [90, 270] : [0, 180];
+}
+
+
+/** Corners of an OpenCV RotatedRect ({center, size, angle in degrees}); version-independent. */
+function rotatedRectCorners(rect) {
+  const a = (rect.angle * Math.PI) / 180;
+  const c = Math.cos(a), s = Math.sin(a);
+  const hw = rect.size.width / 2, hh = rect.size.height / 2;
+  return [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([x, y]) => [
+    rect.center.x + x * c - y * s,
+    rect.center.y + x * s + y * c,
+  ]);
 }
