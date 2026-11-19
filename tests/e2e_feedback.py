@@ -3,6 +3,7 @@ import json
 import os
 import re
 import secrets
+import shlex
 import shutil
 import subprocess
 import sys
@@ -227,14 +228,10 @@ async def main():
             deadline = time.monotonic() + 30.0
             while time.monotonic() < deadline:
                 try:
+                    # Dev Redis is only reachable inside the dev compose stack; FB_PULL_CMD overrides (e.g. prod env file).
+                    pull = shlex.split(os.environ.get("FB_PULL_CMD", "docker compose -p pitdev -f docker-compose.dev.yml exec -T app node scripts/dev/pull-feedback.mjs"))
                     subprocess.run(
-                        [
-                            "node",
-                            "scripts/dev/pull-feedback.mjs",
-                            "--env", ".env.local",
-                            "--out", str(fb_out_dir),
-                            "--verdict", "down",
-                        ],
+                        pull + ["--out", "test-results/fb-e2e", "--verdict", "down"],
                         cwd=REPO_ROOT,
                         capture_output=True,
                         timeout=15,
