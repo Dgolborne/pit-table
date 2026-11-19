@@ -1,3 +1,4 @@
+import { initMobileNav } from './mobile-nav.js';
 import { api, ApiError, me, setName, getToken, setToken, clearToken, loadCards, escapeHtml } from './api.js';
 import { Mesh } from './rtc.js';
 import { CardUI } from './cards-ui.js';
@@ -119,6 +120,7 @@ async function enterRoom() {
   });
   S.cardUI.bindSearch();
   S.cardUI.bindFeedback();
+  initMobileNav();
   S.turnsUI = new TurnsUI({
     S, toast, cards: S.cards,
     act: async (body) => {
@@ -156,11 +158,12 @@ async function startCamera() {
   } catch {
     try { stream = await navigator.mediaDevices.getUserMedia(tryOpts(true)); }
     catch {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      toast('Camera unavailable — you can still play');
+      // No camera: try mic only; if that is blocked too, still join so others see the seat and life.
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); toast('Camera unavailable — you can still play'); }
+      catch { stream = null; toast('Camera and mic blocked — allow them in browser settings and reload'); }
     }
   }
-  const vt = stream.getVideoTracks()[0];
+  const vt = stream?.getVideoTracks()[0];
   if (vt) vt.contentHint = 'detail';
   S.localStream = stream;
   populateCameras();
@@ -317,6 +320,11 @@ function updateConnStatus() {
   el.textContent = `${connected}/${stats.length} connected`;
   el.className = 'pt-chip' + (connected === stats.length ? ' is-green' : '');
 }
+
+// Phones pause timers in the background: report in as soon as the tab is visible again.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && S.mesh) { clearTimeout(S.timers.hb); heartbeat(); }
+});
 
 function startLoops() {
   stopLoops();

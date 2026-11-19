@@ -305,6 +305,7 @@ export class CardUI {
       if (res) this.preview(res.card, { image: res.image, source: 'Recognized on camera', alts: res.alts });
       if (res) {
         this.lastPin = { pid, result, name: res.card.name };
+        window.dispatchEvent(new CustomEvent('pit:pinned'));
         const up = document.getElementById('fb-up');
         const down = document.getElementById('fb-down');
         if (up) { up.classList.remove('is-hidden'); up.removeAttribute('disabled'); }

@@ -46,14 +46,14 @@
       <span id="table-lock" class="pt-chip is-hidden"><i data-lucide="lock"></i> Private</span>
       <div style="flex-grow:1"></div>
       <span id="conn-status" class="pt-chip"></span>
-      <button id="btn-invite" class="button btn-ghost is-small"><i data-lucide="link"></i> Invite</button>
-      <button id="btn-leave" class="button btn-ghost is-small"><i data-lucide="log-out"></i> Leave</button>
+      <button id="btn-invite" class="button btn-ghost is-small"><i data-lucide="link"></i> <span class="btn-label">Invite</span></button>
+      <button id="btn-leave" class="button btn-ghost is-small"><i data-lucide="log-out"></i> <span class="btn-label">Leave</span></button>
     </header>
 
     <main id="tiles" class="tiles-4"></main>
 
     <aside id="sidebar">
-      <div id="preview" class="pt-panel p-3">
+      <div id="preview" class="pt-panel p-3" data-mpanel="card">
         <div id="preview-empty" class="pt-muted has-text-centered py-5">Hover a card on any camera to identify it. Click to pin it here.</div>
         <div id="preview-card" class="is-hidden">
           <img id="preview-img" alt="">
@@ -80,7 +80,7 @@
         </div>
       </div>
 
-      <div class="pt-panel p-3">
+      <div class="pt-panel p-3" data-mpanel="card">
         <div class="control has-icons-left">
           <input id="search" class="input" placeholder="Search cards…" autocomplete="off">
           <span class="icon is-left"><i data-lucide="search"></i></span>
@@ -88,7 +88,7 @@
         <ul id="search-results" class="mt-2"></ul>
       </div>
 
-      <div class="pt-panel p-3">
+      <div class="pt-panel p-3" data-mpanel="chat">
         <div class="tabs-mini">
           <button data-tab="log" class="is-active">Log</button>
           <button data-tab="players">Players</button>
@@ -112,6 +112,15 @@
       <button id="btn-hero" class="button btn-grad is-small"><i data-lucide="crown"></i> Choose hero</button>
       <span id="recog-status" class="pt-chip">Card recognition: off</span>
     </footer>
+
+    <nav id="mobile-tabs" class="tabs is-fullwidth is-small" aria-label="Game sections">
+      <ul>
+        <li data-mtab="table" class="is-active"><a><span class="icon is-small"><i data-lucide="layout-grid"></i></span><span>Table</span></a></li>
+        <li data-mtab="card"><a><span class="icon is-small"><i data-lucide="square-stack"></i></span><span>Card</span></a></li>
+        <li data-mtab="chat"><a><span class="icon is-small"><i data-lucide="message-circle"></i></span><span>Chat</span></a></li>
+        <li data-mtab="me"><a><span class="icon is-small"><i data-lucide="user"></i></span><span>Me</span></a></li>
+      </ul>
+    </nav>
   </div>
 
   <!-- Hover preview -->

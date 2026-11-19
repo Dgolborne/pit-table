@@ -749,3 +749,123 @@ select {
 .seat { min-height: 0; overflow: hidden; gap: 3px; padding: 4px; }
 .seat small, .seat .name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; text-align: center; }
 .seat-empty svg { width: 18px; height: 18px; }
+
+/* ---------- Mobile app layout (bottom tabs) ---------- */
+#mobile-tabs { display: none; }
+
+@media (max-width: 768px) {
+  /* Stack the room vertically, full viewport height */
+  .room:not(.is-hidden) {
+    display: flex !important;
+    flex-direction: column;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* Topbar: single compact row */
+  .topbar {
+    padding: 6px 10px;
+    gap: 8px;
+  }
+  #table-format, #table-lock, .pt-logo, .btn-label { display: none; }
+  #table-name {
+    min-width: 0;
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Bottom tab bar */
+  #mobile-tabs {
+    display: block;
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    z-index: 30;
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+    margin: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  #mobile-tabs a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    font-size: 11px;
+    padding: 6px 0;
+    border-bottom: none;
+    color: var(--muted);
+  }
+  #mobile-tabs li.is-active a {
+    color: var(--text);
+    border-top: 2px solid var(--accent2);
+  }
+
+  /* Panels: fill space, scrollable, clear room for tab bar */
+  #tiles, #sidebar, #controls {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+
+  /* Tab-driven visibility */
+  .room[data-mtab="table"] #tiles { display: grid; }
+  .room[data-mtab="table"] #sidebar,
+  .room[data-mtab="table"] #controls { display: none; }
+
+  .room[data-mtab="card"] #sidebar { display: flex; }
+  .room[data-mtab="card"] #tiles,
+  .room[data-mtab="card"] #controls { display: none; }
+  .room[data-mtab="card"] [data-mpanel] { display: none; }
+  .room[data-mtab="card"] [data-mpanel="card"] { display: block; }
+
+  .room[data-mtab="chat"] #sidebar { display: flex; }
+  .room[data-mtab="chat"] #tiles,
+  .room[data-mtab="chat"] #controls { display: none; }
+  .room[data-mtab="chat"] [data-mpanel] { display: none; }
+  .room[data-mtab="chat"] [data-mpanel="chat"] { display: block; }
+
+  .room[data-mtab="me"] #controls { display: flex; }
+  .room[data-mtab="me"] #tiles,
+  .room[data-mtab="me"] #sidebar { display: none; }
+
+  /* Tiles: single column */
+  .tiles-2, .tiles-4, .tiles-6 {
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-rows: none;
+    grid-auto-rows: auto;
+    gap: 8px;
+    padding: 8px;
+  }
+  .tile { aspect-ratio: 4 / 3; min-height: 0; }
+
+  /* Sidebar */
+  #sidebar {
+    border-left: none;
+    max-height: none;
+    padding: 10px;
+    gap: 10px;
+  }
+
+  /* Controls (Me tab) */
+  #controls {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 14px;
+  }
+  #controls > * { width: 100%; }
+  .ctrl { height: 44px; }
+  #sel-camera { max-width: none; width: 100%; }
+
+  /* No hover preview on touch */
+  #hover-card { display: none !important; }
+
+  /* Tap targets */
+  .pitch-btn { height: 30px; }
+}
