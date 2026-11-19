@@ -115,7 +115,8 @@ export function detectCard(cv, img, px, py, opts = {}) {
               const dist = cv.pointPolygonTest(quadMat, new cv.Point(px - x0, py - y0), false);
               if (dist < 0) continue;
 
-              if (!best || area < best.area) {
+              // Largest qualifying quad: smallest would pick the card's inner art/text frames.
+              if (!best || area > best.area) {
                 best = { area, corners: quadPts };
               }
             } finally {
