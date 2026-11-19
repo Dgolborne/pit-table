@@ -203,6 +203,8 @@ async def main():
                 checks["buttonsShownOnPin"] = True
             except TimeoutError:
                 checks["buttonsShownOnPin"] = False
+                await pB.screenshot(path=str(TEST_RESULTS / "e2e_feedback_pin_fail.png"))
+                print("debug:", await pB.evaluate("""() => ({ name: document.querySelector('#preview-name')?.textContent, fb: document.querySelector('#fb-down')?.className, hidden: document.querySelector('#preview-card')?.className })"""))
 
             # 2. Bob clicks #fb-down and waits for "saved" in #fb-status
             if checks.get("buttonsShownOnPin"):
