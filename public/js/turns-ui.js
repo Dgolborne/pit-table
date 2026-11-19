@@ -140,6 +140,7 @@ export class TurnsUI {
           onDone: (m) => {
             this.mat = m;
             this.watcher.setMat(m);
+            this.render(); // start watching immediately if it's my turn
             this.showOverlay(4000);
             this.toast('Mat calibrated');
           },
