@@ -170,7 +170,7 @@ function handleData(pid, obj) {
 }
 
 async function refreshState() {
-  const st = await api('GET', `/api/games/${S.id}/state`, S.token);
+  const st = await api('GET', `/api/games/${S.id}/state`, undefined, S.token);
   S.you = st.you; S.game = st.game; S.seats = st.seats;
   S.spectators = st.spectators; S.log = st.log; S.seq = st.seq;
   renderTopbar();
@@ -321,7 +321,7 @@ async function heartbeat() {
 
 async function signalPoll() {
   try {
-    const res = await api('GET', `/api/games/${S.id}/signal`, S.token);
+    const res = await api('GET', `/api/games/${S.id}/signal`, undefined, S.token);
     for (const m of res.messages || []) S.mesh?.handleSignal(m.from, m.data);
   } catch { /* ignore */ }
   const stats = S.mesh?.stats() || [];
