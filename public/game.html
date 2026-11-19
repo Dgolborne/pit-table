@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pit Table — Table</title>
+  <meta name="description" content="Create or join Flesh and Blood tables with friends. Point a webcam at your playmat and play.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 4 L58 32 L32 60 L6 32 Z' fill='%23a855f7'/%3E%3Cpath d='M32 14 L48 32 L32 50 L16 32 Z' fill='%236366f1'/%3E%3Cpath d='M32 20 L32 44 M24 32 L40 32' stroke='%23ffffff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@1.0.2/css/bulma.min.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" defer></script>
+</head>
+<body>
+  <!-- Join panel -->
+  <div id="join-panel" class="is-hidden" style="min-height:100vh;display:flex;align-items:center;justify-content:center">
+    <div class="pt-panel p-5" style="max-width:420px;width:100%">
+      <a href="/" class="pt-logo">PIT TABLE</a>
+      <h2 id="jp-title" class="title is-4 mt-3">Join table</h2>
+      <p id="jp-meta" class="pt-muted mb-4"></p>
+      <div class="field">
+        <label class="label" for="jp-name">Your name</label>
+        <input id="jp-name" class="input" type="text" maxlength="24" placeholder="Your name">
+      </div>
+      <div id="jp-password-field" class="field is-hidden">
+        <label class="label" for="jp-password">Password</label>
+        <input id="jp-password" class="input" type="password" maxlength="64" autocomplete="new-password">
+      </div>
+      <p id="jp-error" class="help is-danger"></p>
+      <button id="jp-join" class="button btn-grad is-fullwidth">Take a seat</button>
+      <button id="jp-spectate" class="button btn-ghost is-fullwidth mt-2">Spectate</button>
+      <div class="has-text-centered mt-4">
+        <a href="/" class="pt-muted is-size-7"><i data-lucide="arrow-left"></i> Back to lobby</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Room -->
+  <div id="room" class="room is-hidden">
+    <header class="topbar pt-nav" style="display:flex;align-items:center;gap:12px;padding:8px 14px">
+      <a href="/" class="pt-logo">PIT TABLE</a>
+      <strong id="table-name"></strong>
+      <span id="table-format" class="pt-chip"></span>
+      <span id="table-lock" class="pt-chip is-hidden"><i data-lucide="lock"></i> Private</span>
+      <div style="flex-grow:1"></div>
+      <span id="conn-status" class="pt-chip"></span>
+      <button id="btn-invite" class="button btn-ghost is-small"><i data-lucide="link"></i> Invite</button>
+      <button id="btn-leave" class="button btn-ghost is-small"><i data-lucide="log-out"></i> Leave</button>
+    </header>
+
+    <main id="tiles" class="tiles-4"></main>
+
+    <aside id="sidebar">
+      <div id="preview" class="pt-panel p-3">
+        <div id="preview-empty" class="pt-muted has-text-centered py-5">Hover a card on any camera to identify it. Click to pin it here.</div>
+        <div id="preview-card" class="is-hidden">
+          <img id="preview-img" alt="">
+          <div class="is-flex is-align-items-center mt-2" style="gap:8px">
+            <span id="preview-pitch" class="pitch-dot"></span>
+            <strong id="preview-name"></strong>
+            <div style="flex-grow:1"></div>
+            <div class="variant-nav">
+              <button id="variant-prev">‹</button>
+              <span id="variant-label" class="pt-muted is-size-7"></span>
+              <button id="variant-next">›</button>
+            </div>
+          </div>
+          <p id="preview-type" class="pt-muted is-size-7"></p>
+          <p id="preview-stats" class="is-size-7"></p>
+          <div id="preview-text" class="is-size-7 mt-2" style="white-space:pre-wrap"></div>
+          <p id="preview-source" class="pt-muted is-size-7 mt-2"></p>
+          <div id="preview-alts" class="is-flex mt-2" style="gap:6px;flex-wrap:wrap"></div>
+        </div>
+      </div>
+
+      <div class="pt-panel p-3">
+        <div class="control has-icons-left">
+          <input id="search" class="input" placeholder="Search cards…" autocomplete="off">
+          <span class="icon is-left"><i data-lucide="search"></i></span>
+        </div>
+        <ul id="search-results" class="mt-2"></ul>
+      </div>
+
+      <div class="pt-panel p-3">
+        <div class="tabs-mini">
+          <button data-tab="log" class="is-active">Log</button>
+          <button data-tab="players">Players</button>
+        </div>
+        <div id="log"></div>
+        <div id="players" class="is-hidden"></div>
+        <form id="chat-form" class="mt-2 is-flex" style="gap:6px">
+          <input id="chat-input" class="input is-small" maxlength="300" placeholder="Say something…">
+          <button class="button is-small btn-grad">Send</button>
+        </form>
+      </div>
+    </aside>
+
+    <footer id="controls">
+      <button id="ctl-mic" class="ctrl" title="Toggle microphone"><i data-lucide="mic"></i></button>
+      <button id="ctl-cam" class="ctrl" title="Toggle camera"><i data-lucide="video"></i></button>
+      <div class="select is-small">
+        <select id="sel-camera" title="Camera"></select>
+      </div>
+      <button id="ctl-rotate" class="ctrl" title="Rotate my camera 180°"><i data-lucide="rotate-cw"></i></button>
+      <button id="btn-hero" class="button btn-grad is-small"><i data-lucide="crown"></i> Choose hero</button>
+      <span id="recog-status" class="pt-chip">Card recognition: off</span>
+    </footer>
+  </div>
+
+  <!-- Hover preview -->
+  <div id="hover-card">
+    <img id="hover-img" alt="">
+    <div id="hover-name" class="mt-1 has-text-weight-bold is-size-7"></div>
+    <div class="conf-bar mt-1" id="hover-conf" style="width:0%"></div>
+    <div id="hover-note" class="pt-muted is-size-7"></div>
+  </div>
+
+  <!-- Hero modal -->
+  <div id="modal-hero" class="modal">
+    <div class="modal-background"></div>
+    <div class="modal-card">
+      <header class="modal-card-head">
+        <p class="modal-card-title">Choose your hero</p>
+        <button class="delete" data-close aria-label="close"></button>
+      </header>
+      <section class="modal-card-body">
+        <div class="control has-icons-left">
+          <input id="hero-search" class="input" placeholder="Search heroes…" autocomplete="off">
+          <span class="icon is-left"><i data-lucide="search"></i></span>
+        </div>
+        <ul id="hero-results" style="max-height:50vh;overflow:auto"></ul>
+        <label class="checkbox mt-2"><input type="checkbox" id="hero-setlife" checked> Set my life to the hero's life</label>
+      </section>
+    </div>
+  </div>
+
+  <!-- Edit-life modal -->
+  <div id="modal-life" class="modal">
+    <div class="modal-background"></div>
+    <div class="modal-card">
+      <header class="modal-card-head">
+        <p class="modal-card-title" id="life-title">Set life</p>
+        <button class="delete" data-close aria-label="close"></button>
+      </header>
+      <section class="modal-card-body">
+        <div class="field">
+          <input id="life-input" class="input" type="number" min="-99" max="999">
+        </div>
+      </section>
+      <footer class="modal-card-foot">
+        <button class="button btn-ghost" data-close>Cancel</button>
+        <button id="life-save" class="button btn-grad">Set</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="pt-panel p-3 is-hidden" style="position:fixed;bottom:84px;left:50%;transform:translateX(-50%);z-index:60"></div>
+
+  <script type="module" src="/js/room.js"></script>
+</body>
+</html>
