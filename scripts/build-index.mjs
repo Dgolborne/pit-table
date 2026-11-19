@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadModel, featurize, canonFromRGBA, MODEL_ID, MODEL_DTYPE, DIM } from '../public/js/featurize.js';
 import { quantize } from '../public/js/embed-core.js';
+import { jitterCanon } from './lib/canon-jitter.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -14,7 +15,7 @@ const ROOT = path.resolve(__dirname, '..');
 
 // --- CLI parsing ---
 function parseArgs(argv) {
-  const args = { limit: null, seed: 1, concurrency: 3, out: 'public/index', assembleOnly: false };
+  const args = { limit: null, seed: 1, concurrency: 3, out: 'public/index', assembleOnly: false, aug: 0, augWeight: 0.5, embCache: null, onlyList: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--limit') args.limit = parseInt(argv[++i], 10);
@@ -22,6 +23,10 @@ function parseArgs(argv) {
     else if (a === '--concurrency') args.concurrency = parseInt(argv[++i], 10);
     else if (a === '--out') args.out = argv[++i];
     else if (a === '--assemble-only') args.assembleOnly = true;
+    else if (a === '--aug') args.aug = parseInt(argv[++i], 10);
+    else if (a === '--aug-weight') args.augWeight = parseFloat(argv[++i]);
+    else if (a === '--emb-cache') args.embCache = argv[++i];
+    else if (a === '--only-list') args.onlyList = argv[++i];
   }
   return args;
 }
@@ -31,7 +36,14 @@ const args = parseArgs(process.argv.slice(2));
 // --- Paths ---
 const DATA_PATH = path.join(ROOT, 'public/data/printings.json');
 const CACHE_IMG = path.join(ROOT, 'cache/img');
-const CACHE_EMB = path.join(ROOT, 'cache/emb');
+let CACHE_EMB;
+if (args.embCache) {
+  CACHE_EMB = path.resolve(ROOT, args.embCache);
+} else if (args.aug > 0) {
+  CACHE_EMB = path.join(ROOT, `cache/emb-aug${args.aug}`);
+} else {
+  CACHE_EMB = path.join(ROOT, 'cache/emb');
+}
 const OUT_DIR = path.resolve(ROOT, args.out);
 
 await mkdir(CACHE_IMG, { recursive: true });
@@ -52,6 +64,25 @@ function mulberry32(a) {
   };
 }
 
+function hashStr(s) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+function l2norm(vec) {
+  let norm = 0;
+  for (let i = 0; i < vec.length; i++) norm += vec[i] * vec[i];
+  norm = Math.sqrt(norm);
+  if (norm === 0) return new Float32Array(vec);
+  const out = new Float32Array(vec.length);
+  for (let i = 0; i < vec.length; i++) out[i] = vec[i] / norm;
+  return out;
+}
+
 let sel;
 if (args.limit != null && args.limit > 0) {
   const rng = mulberry32(args.seed);
@@ -67,6 +98,13 @@ if (args.limit != null && args.limit > 0) {
   sel = chosen.map(i => ({ image: printings[i][0], cardIndex: printings[i][1], i }));
 } else {
   sel = printings.map(([image, cardIndex], i) => ({ image, cardIndex, i }));
+}
+
+if (args.onlyList) {
+  const listPath = path.resolve(ROOT, args.onlyList);
+  const onlyArr = JSON.parse(await readFile(listPath, 'utf8'));
+  const onlySet = new Set(onlyArr);
+  sel = sel.filter(e => onlySet.has(e.image));
 }
 
 console.log(`Selected ${sel.length} entries`);
@@ -190,17 +228,51 @@ if (!args.assembleOnly) {
       const canon = canonFromRGBA(new Uint8ClampedArray(data.buffer, data.byteOffset, data.length), info.width, info.height);
       const f = await featurize(canon, model);
 
+      let artVec;
+      let fullVec;
+
+      if (args.aug > 0) {
+        const rng = mulberry32(hashStr(image) ^ args.seed);
+        const augArtSum = new Float32Array(f.art.length);
+        const augFullSum = new Float32Array(f.full.length);
+        for (let k = 0; k < args.aug; k++) {
+          const fa = await featurize(jitterCanon(canon, rng), model);
+          for (let j = 0; j < f.art.length; j++) augArtSum[j] += fa.art[j];
+          for (let j = 0; j < f.full.length; j++) augFullSum[j] += fa.full[j];
+        }
+        const W = args.augWeight;
+        const artMean = new Float32Array(f.art.length);
+        const fullMean = new Float32Array(f.full.length);
+        for (let j = 0; j < f.art.length; j++) artMean[j] = augArtSum[j] / args.aug;
+        for (let j = 0; j < f.full.length; j++) fullMean[j] = augFullSum[j] / args.aug;
+
+        const cleanArtNormed = l2norm(f.art);
+        const augArtNormed = l2norm(artMean);
+        artVec = new Float32Array(f.art.length);
+        for (let j = 0; j < f.art.length; j++) artVec[j] = W * cleanArtNormed[j] + (1 - W) * augArtNormed[j];
+        artVec = l2norm(artVec);
+
+        const cleanFullNormed = l2norm(f.full);
+        const augFullNormed = l2norm(fullMean);
+        fullVec = new Float32Array(f.full.length);
+        for (let j = 0; j < f.full.length; j++) fullVec[j] = W * cleanFullNormed[j] + (1 - W) * augFullNormed[j];
+        fullVec = l2norm(fullVec);
+      } else {
+        artVec = f.art;
+        fullVec = f.full;
+      }
+
       // Build binary: Float32Array(2*DIM) art, Float32Array(2*DIM) full, Uint32Array(2) hash, Int8Array(1) pitch
       const D = 2 * DIM;
       const artArr = new Float32Array(D);
       const fullArr = new Float32Array(D);
 
 
-      const artLen = f.art.length;
-      for (let k = 0; k < Math.min(artLen, D); k++) artArr[k] = f.art[k];
+      const artLen = artVec.length;
+      for (let k = 0; k < Math.min(artLen, D); k++) artArr[k] = artVec[k];
 
-      const fullLen = f.full.length;
-      for (let k = 0; k < Math.min(fullLen, D); k++) fullArr[k] = f.full[k];
+      const fullLen = fullVec.length;
+      for (let k = 0; k < Math.min(fullLen, D); k++) fullArr[k] = fullVec[k];
 
       const hashArr = new Uint32Array(2);
       if (f.hash && f.hash.length >= 2) {
@@ -330,6 +402,8 @@ const meta = {
   n: N,
   created: new Date().toISOString(),
   entries: validEntries.map(e => [e.image, e.cardIndex]),
+  aug: args.aug,
+  augWeight: args.aug > 0 ? args.augWeight : undefined,
 };
 
 const metaPath = path.join(OUT_DIR, 'meta.json');
