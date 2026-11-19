@@ -334,8 +334,10 @@ export class Mesh {
     for (const pid of peerPids) {
       if (pid === this.selfPid) continue;
       const peer = this._ensurePeer(pid);
-      if (!peer.initiator && !peer.helloSent) {
-        peer.helloSent = true;
+      // Hello once per page lifetime per remote: tells an initiator that we (re)loaded. Per-peer flags
+      // would re-send after every pc recreation and make the initiator restart in a loop.
+      if (!peer.initiator && !(this._helloSent ||= new Set()).has(pid)) {
+        this._helloSent.add(pid);
         this.send(pid, { type: 'hello' }).catch((err) => console.warn('[rtc]', pid, err));
       }
       if (peer.initiator && !peer.lastOfferAt) {
