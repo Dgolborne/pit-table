@@ -66,7 +66,7 @@ export class CardUI {
       let imageData;
       try { imageData = ctx.getImageData(0, 0, w, h); } catch { resolve(null); return; }
       const id = 'r' + Math.random().toString(36).slice(2) + Date.now().toString(36);
-      const timer = setTimeout(() => { this.pendingJobs.delete(id); resolve(null); }, 8000);
+      const timer = setTimeout(() => { this.pendingJobs.delete(id); resolve(null); }, 15000);
       this.pendingJobs.set(id, { resolve, timer });
       const buf = imageData.data.buffer;
       this.worker.postMessage({ type: 'recognize', id, image: { data: buf, width: w, height: h }, x: nx * w, y: ny * h }, [buf]);

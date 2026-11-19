@@ -61,6 +61,11 @@ async function init() {
   );
   post({ type: 'progress', stage: 'index', pct: 95, text: 'Index ready' });
 
+  // Warm-up: first ORT inference compiles kernels (seconds); do it now, not on the first hover.
+  post({ type: 'progress', stage: 'warmup', pct: 97, text: 'Warming up' });
+  const { featurize, CANON_W, CANON_H } = await import('/js/featurize.js');
+  await featurize({ data: new Uint8ClampedArray(CANON_W * CANON_H * 4).fill(128), width: CANON_W, height: CANON_H }, model);
+
   // d. ready
   ready = true;
   post({ type: 'ready', n: index.n });
