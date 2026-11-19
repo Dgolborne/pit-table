@@ -208,6 +208,8 @@ function detectInBox(cv, img, b, detectOpts) {
 /** Outline insets tried per detection (fraction per side): 0 = as found, negative = grow out to the black border
  *  (detector often snaps to the inner frame on dark sleeves), 0.045 = typical sleeve border. */
 export const SLEEVE_INSETS = [0, -0.05, 0.045, -0.09];
+/** Max time spent on extra outline hypotheses before settling for the best so far. */
+export const HYP_BUDGET_MS = 6000;
 
 export async function recognizeAt(ctx, img, px, py, opts = {}) {
   const t0 = globalThis.performance?.now() ?? Date.now();
@@ -223,6 +225,8 @@ export async function recognizeAt(ctx, img, px, py, opts = {}) {
   let best = null;
   for (const h of hyps) {
     if (best && confidence(best.results) >= (opts.insetBelowConf ?? 0.5)) break;
+    // Slow devices: stop adding outlines once over budget so the job stays under the 15 s owner timeout.
+    if (best && (globalThis.performance?.now() ?? Date.now()) - t0 > (opts.hypBudgetMs ?? HYP_BUDGET_MS)) break;
     const quad = h.inset ? insetQuad(h.d.quad, h.inset) : h.d.quad;
     const rots = orientations(h.d);
     for (const rot of opts.firstOnly ? [rots[0]] : rots) {
