@@ -8,6 +8,10 @@ export const ART = { x: 0.10, y: 0.15, w: 0.80, h: 0.42 };
 export const ART_SIZE = 224;
 export const MEAN = [0.485, 0.456, 0.406];
 export const STD = [0.229, 0.224, 0.225];
+export let PITCH_STRIP_Y0 = 0.004;
+export let PITCH_STRIP_Y1 = 0.018;
+/** Test hook to tune the pitch strip band. */
+export function setPitchBand(y0, y1) { PITCH_STRIP_Y0 = y0; PITCH_STRIP_Y1 = y1; }
 
 /**
  * Resize RGBA image using bilinear interpolation with pixel-center convention.
@@ -351,8 +355,8 @@ export function pitchFromStrip(rgba, w, h) {
   // Top strip: x from 0.30w to 0.70w, y from 0.004h to 0.018h (at least 1 row).
   const stripX0 = Math.floor(0.30 * w);
   const stripX1 = Math.ceil(0.70 * w);
-  const stripY0 = Math.floor(0.004 * h);
-  const stripY1 = Math.max(stripY0 + 1, Math.ceil(0.018 * h));
+  const stripY0 = Math.floor(PITCH_STRIP_Y0 * h);
+  const stripY1 = Math.max(stripY0 + 1, Math.ceil(PITCH_STRIP_Y1 * h));
 
   for (let y = stripY0; y < stripY1 && y < h; y++) {
     for (let x = stripX0; x < stripX1 && x < w; x++) {
@@ -368,28 +372,7 @@ export function pitchFromStrip(rgba, w, h) {
     }
   }
 
-  // Pitch circle: center (0.885w, 0.080h), radius 0.035w.
-  const cx = 0.885 * w;
-  const cy = 0.080 * h;
-  const radius = 0.035 * w;
-  const r2 = radius * radius;
-
-  for (let y = Math.max(0, Math.floor(cy - radius)); y < Math.min(h, Math.ceil(cy + radius)); y++) {
-    for (let x = Math.max(0, Math.floor(cx - radius)); x < Math.min(w, Math.ceil(cx + radius)); x++) {
-      const dx = x - cx;
-      const dy = y - cy;
-      if (dx * dx + dy * dy > r2) continue;
-      const idx = (y * w + x) * 4;
-      const r = rgba[idx] / 255;
-      const g = rgba[idx + 1] / 255;
-      const b = rgba[idx + 2] / 255;
-      totalSampled++;
-      const hsv = rgbToHSV(r, g, b);
-      if (hsv.s < 0.35 || hsv.v < 0.25) continue;
-      const cls = classifyHue(hsv.h);
-      if (cls !== null) votes[cls]++;
-    }
-  }
+  // (No pitch-circle sampling: the top-right circle is the cost icon, red on every card.)
 
   // Find winning class.
   let bestIdx = -1;
