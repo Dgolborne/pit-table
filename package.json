@@ -3,7 +3,9 @@
   "version": "1.0.0",
   "description": "Webcam Flesh and Blood table",
   "scripts": {
-    "export": "node scripts/export-cards.mjs"
+    "export": "node scripts/export-cards.mjs",
+    "test:api": "node --test tests/api.test.mjs",
+    "dev": "node dev/server.mjs"
   },
   "keywords": [],
   "author": "",
