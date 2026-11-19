@@ -60,8 +60,12 @@ export function detectCard(cv, img, px, py, opts = {}) {
 
     try {
       cv.cvtColor(roiMat, gray, cv.COLOR_RGBA2GRAY);
+      // Dim / uneven light: stretch contrast first, then pick Canny thresholds from the median.
+      cv.equalizeHist(gray, gray);
       cv.GaussianBlur(gray, blurred, new cv.Size(5, 5), 0, 0, cv.BORDER_DEFAULT);
-      cv.Canny(blurred, edges, 40, 120, 3);
+      const med = medianGray(blurred.data);
+      const lowT = Math.max(20, 0.5 * med), highT = Math.max(60, Math.min(220, 1.2 * med));
+      cv.Canny(blurred, edges, opts._retry ? lowT * 0.5 : lowT, opts._retry ? highT * 0.5 : highT, 3);
       cv.dilate(edges, dilated, kernel);
       cv.findContours(dilated, contours, hierarchy, cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE);
 
@@ -151,6 +155,8 @@ export function detectCard(cv, img, px, py, opts = {}) {
   } finally {
     roiMat.delete();
   }
+
+  if (!opts._retry) return detectCard(cv, img, px, py, { ...opts, _retry: true });
 
   // Fallback box
   const cardW = opts.cardW != null ? opts.cardW : 0.16 * w;
@@ -376,11 +382,14 @@ export function detectCardsInRect(cv, img, rect, opts = {}) {
 }
 
 function orderAndReturn(corners, method, area) {
-  // Sort: TL, TR, BR, BL
-  const sorted = [...corners].sort((a, b) => a[1] - b[1]);
-  const topPair = [sorted[0], sorted[1]].sort((a, b) => a[0] - b[0]);
-  const botPair = [sorted[2], sorted[3]].sort((a, b) => a[0] - b[0]);
-  const quad = [topPair[0], topPair[1], botPair[1], botPair[0]];
+  // Order clockwise (image coords) by angle around the centroid, starting at the corner nearest the
+  // top-left (min x+y). Sorting by y alone breaks near 45 degrees and yields a self-crossing quad.
+  const mx = corners.reduce((a, p) => a + p[0], 0) / 4;
+  const my = corners.reduce((a, p) => a + p[1], 0) / 4;
+  const cyc = [...corners].sort((a, b) => Math.atan2(a[1] - my, a[0] - mx) - Math.atan2(b[1] - my, b[0] - mx));
+  let start = 0;
+  for (let i = 1; i < 4; i++) if (cyc[i][0] + cyc[i][1] < cyc[start][0] + cyc[start][1]) start = i;
+  const quad = [0, 1, 2, 3].map((i) => cyc[(start + i) % 4]);
 
   // Check landscape
   const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -454,6 +463,22 @@ export function orientations(det) {
   return det.landscape ? [90, 270] : [0, 180];
 }
 
+
+/** Median of 8-bit samples via histogram. */
+function medianGray(data) {
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < data.length; i++) hist[data[i]]++;
+  let acc = 0;
+  for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= data.length / 2) return v; }
+  return 128;
+}
+
+/** Shrink a quad toward its centroid by `f` (fraction of size), e.g. to drop a sleeve border. */
+export function insetQuad(quad, f) {
+  const mx = quad.reduce((a, p) => a + p[0], 0) / 4;
+  const my = quad.reduce((a, p) => a + p[1], 0) / 4;
+  return quad.map(([x, y]) => [mx + (x - mx) * (1 - 2 * f), my + (y - my) * (1 - 2 * f)]);
+}
 
 /** Corners of an OpenCV RotatedRect ({center, size, angle in degrees}); version-independent. */
 function rotatedRectCorners(rect) {

@@ -3,7 +3,7 @@
 // Runs in Node 22 and browsers (no DOM, no Buffer, no Node APIs).
 
 import { featurize } from './featurize.js';
-import { detectCard, warpCard, orientations, detectCardsInRect } from './detect.js';
+import { detectCard, warpCard, orientations, detectCardsInRect, insetQuad } from './detect.js';
 import { hamming64 } from './embed-core.js';
 
 /**
@@ -194,6 +194,9 @@ export class CardIndex {
  * @param {{detect?: object, search?: object, firstOnly?: boolean}} [opts]
  * @returns {Promise<{results: Array, det: object, rotation: number, pitch: {pitch: number|null, confidence: number}, canon: object, ms: number}>}
  */
+/** Outline insets tried per detection: 0 = bare card, 0.045 = typical sleeve border (fraction per side). */
+export const SLEEVE_INSETS = [0, 0.045];
+
 export async function recognizeAt(ctx, img, px, py, opts = {}) {
   const t0 = globalThis.performance?.now() ?? Date.now();
 
@@ -201,14 +204,19 @@ export async function recognizeAt(ctx, img, px, py, opts = {}) {
   const rots = orientations(det);
   const tryRots = opts.firstOnly ? [rots[0]] : rots;
 
+  // Sleeves add a coloured border around the card: also try the outline pulled in (only for real quads).
+  const insets = det.method === 'quad' ? (opts.insets ?? SLEEVE_INSETS) : [0];
   let best = null;
-  for (const rot of tryRots) {
-    const canon = warpCard(ctx.cv, img, det.quad, rot);
-    const feat = await featurize(canon, ctx.model);
-    const results = ctx.index.search(feat, opts.search);
+  for (const inset of insets) {
+    const quad = inset ? insetQuad(det.quad, inset) : det.quad;
+    for (const rot of tryRots) {
+      const canon = warpCard(ctx.cv, img, quad, rot);
+      const feat = await featurize(canon, ctx.model);
+      const results = ctx.index.search(feat, opts.search);
 
-    if (!best || (results[0]?.score ?? -Infinity) > best.topScore) {
-      best = { results, rotation: rot, pitch: feat.pitch, canon, topScore: results[0]?.score ?? -Infinity };
+      if (!best || (results[0]?.score ?? -Infinity) > best.topScore) {
+        best = { results, rotation: rot, pitch: feat.pitch, canon, inset, topScore: results[0]?.score ?? -Infinity };
+      }
     }
   }
 
@@ -217,6 +225,7 @@ export async function recognizeAt(ctx, img, px, py, opts = {}) {
     results: best.results,
     det,
     rotation: best.rotation,
+    inset: best.inset,
     pitch: best.pitch,
     canon: best.canon,
     ms: t1 - t0,
