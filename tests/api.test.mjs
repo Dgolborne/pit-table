@@ -307,3 +307,48 @@ test(`concurrent joins ${runId}`, async () => {
   const seats = ok.map(r => r.json.seat);
   assert.equal(new Set(seats).size, 2, 'successful seat numbers should be distinct');
 });
+
+test(`feedback requires auth ${runId}`, async () => {
+  const r = await api('POST', `/api/games/${gameId}/feedback`, { rid: 'a'.repeat(12), kind: 'report', who: 'viewer', verdict: 'up', meta: {} });
+  assert.equal(r.status, 401);
+});
+
+test(`feedback rejects bad rid ${runId}`, async () => {
+  const r = await api('POST', `/api/games/${gameId}/feedback`, { rid: 'BAD', kind: 'report', who: 'viewer', verdict: 'up', meta: {} }, hostToken);
+  assert.equal(r.status, 400);
+});
+
+test(`feedback rejects bad verdict ${runId}`, async () => {
+  const r = await api('POST', `/api/games/${gameId}/feedback`, { rid: 'a'.repeat(12), kind: 'report', who: 'viewer', verdict: 'maybe', meta: {} }, hostToken);
+  assert.equal(r.status, 400);
+});
+
+test(`feedback rejects non-jpeg frame ${runId}`, async () => {
+  const r = await api('POST', `/api/games/${gameId}/feedback`, { rid: 'a'.repeat(12), kind: 'frame', who: 'owner', frame: 'data:image/png;base64,AAAA' }, hostToken);
+  assert.equal(r.status, 400);
+});
+
+test(`feedback stores report with frame ${runId}`, async () => {
+  const rid = ('fbt' + runId + '000000000000').slice(0, 12).toLowerCase().replace(/[^a-z0-9]/g, '0');
+  const r = await api('POST', `/api/games/${gameId}/feedback`, {
+    rid,
+    kind: 'report',
+    who: 'viewer',
+    verdict: 'down',
+    meta: { predName: 'Test Card', results: [] },
+    frame: 'data:image/jpeg;base64,' + Buffer.from('fake-jpeg-bytes').toString('base64'),
+  }, hostToken);
+  assert.equal(r.status, 200);
+  assert.equal(r.json.ok, true);
+  assert.equal(r.json.rid, rid);
+});
+
+test(`feedback rejects oversized frame ${runId}`, async () => {
+  const r = await api('POST', `/api/games/${gameId}/feedback`, {
+    rid: 'a'.repeat(12),
+    kind: 'frame',
+    who: 'owner',
+    frame: 'data:image/jpeg;base64,' + 'A'.repeat(960000),
+  }, hostToken);
+  assert.ok(r.status === 400 || r.status === 413, `expected 400 or 413, got ${r.status}`);
+});

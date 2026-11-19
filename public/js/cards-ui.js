@@ -2,7 +2,7 @@
 import { cardImg, searchCards, escapeHtml, pitchClass } from './api.js';
 
 export class CardUI {
-  constructor({ cards, selfPid, sendData, getVideo, isRotated, onHeroPick }) {
+  constructor({ cards, selfPid, sendData, getVideo, isRotated, onHeroPick, submitFeedback, toast }) {
     this.cards = cards;
     this.selfPid = selfPid;
     this.sendData = sendData;
@@ -27,6 +27,9 @@ export class CardUI {
     this.lastEvent = null;
     this.stillTimer = null;
     this._searchDebounce = null;
+    this.submitFeedback = submitFeedback;
+    this.toast = toast;
+    this.lastPin = null;
   }
 
   // --- Recognizer worker ---
@@ -162,6 +165,7 @@ export class CardUI {
 
   // --- Lookup ---
   async lookup(pid, nx, ny, mode, cx, cy) {
+    if (mode === 'pin') this.lastPinXY = { nx, ny };
     const key = `${pid}:${Math.round(nx * 25)}:${Math.round(ny * 25)}`;
     const now = Date.now();
     const hit = this.cache.get(key);
@@ -220,6 +224,11 @@ export class CardUI {
     } else if (msg.t === 'recog-res') {
       const cb = this.pendingReplies.get(msg.id);
       if (cb) { this.pendingReplies.delete(msg.id); cb(msg.r); }
+    } else if (msg.t === 'snap-req' && typeof msg.rid === 'string' && /^[a-z0-9]{12}$/.test(msg.rid)) {
+      const frame = this.grabFrame(this.getVideo(this.selfPid), 1920);
+      if (frame && this.submitFeedback) {
+        this.submitFeedback({ rid: msg.rid, kind: 'frame', who: 'owner', frame }).catch(() => {});
+      }
     }
   }
 
@@ -294,7 +303,79 @@ export class CardUI {
       hover.classList.add('show');
     } else if (mode === 'pin') {
       if (res) this.preview(res.card, { image: res.image, source: 'Recognized on camera', alts: res.alts });
+      if (res) {
+        this.lastPin = { pid, result, name: res.card.name };
+        const up = document.getElementById('fb-up');
+        const down = document.getElementById('fb-down');
+        if (up) { up.classList.remove('is-hidden'); up.removeAttribute('disabled'); }
+        if (down) { down.classList.remove('is-hidden'); down.removeAttribute('disabled'); }
+        const status = document.getElementById('fb-status');
+        if (status) status.textContent = '';
+      } else {
+        this.lastPin = null;
+      }
     }
+  }
+
+  grabFrame(video, maxW) {
+    if (!video || video.videoWidth === 0) return null;
+    const vw = video.videoWidth, vh = video.videoHeight;
+    let w = vw, h = vh;
+    if (maxW && w > maxW) {
+      const scale = maxW / w;
+      w = Math.round(w * scale);
+      h = Math.round(h * scale);
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, w, h);
+    let url = canvas.toDataURL('image/jpeg', 0.85);
+    if (url.length > 900000) url = canvas.toDataURL('image/jpeg', 0.6);
+    return url.length > 940000 ? null : url;
+  }
+
+  async sendFeedback(verdict) {
+    if (!this.lastPin || !this.submitFeedback) return;
+    const rid = Array.from(crypto.getRandomValues(new Uint8Array(12))).map(b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
+    const { pid, result, name } = this.lastPin;
+    const meta = {
+      ownerPid: pid,
+      viewerPid: this.selfPid,
+      predName: name,
+      conf: result.conf ?? null,
+      pitch: result.pitch?.pitch ?? null,
+      lowRes: !!result.lowRes,
+      quad: result.quad ?? null,
+      results: (result.results || []).slice(0, 5).map(r => ({ cardIndex: r.cardIndex, name: this.cards[r.cardIndex]?.name, image: r.image, score: r.score })),
+      click: this.lastPinXY || null
+    };
+    const frame = this.grabFrame(this.getVideo(pid), 1280);
+    const up = document.getElementById('fb-up');
+    const down = document.getElementById('fb-down');
+    if (up) up.setAttribute('disabled', '');
+    if (down) down.setAttribute('disabled', '');
+    const status = document.getElementById('fb-status');
+    if (status) status.textContent = 'Saving…';
+    try {
+      await this.submitFeedback({ rid, kind: 'report', who: 'viewer', verdict, meta, frame: frame || undefined });
+      if (pid !== this.selfPid) {
+        this.sendData(pid, { t: 'snap-req', rid });
+      }
+      if (status) status.textContent = verdict === 'down' ? 'Thanks — saved as a test case' : 'Thanks!';
+    } catch (e) {
+      if (up) up.removeAttribute('disabled');
+      if (down) down.removeAttribute('disabled');
+      if (status) status.textContent = 'Could not save (' + (e.message || 'error') + ')';
+    }
+  }
+
+  bindFeedback() {
+    const up = document.getElementById('fb-up');
+    const down = document.getElementById('fb-down');
+    if (up) up.addEventListener('click', () => this.sendFeedback('up'));
+    if (down) down.addEventListener('click', () => this.sendFeedback('down'));
   }
 
   hideHover() {
@@ -309,6 +390,10 @@ export class CardUI {
     if (!empty || !pc) return;
     empty.classList.add('is-hidden');
     pc.classList.remove('is-hidden');
+    // Feedback buttons belong to a camera recognition; show() re-enables them after a pin.
+    this.lastPin = null;
+    for (const id of ['fb-up', 'fb-down']) document.getElementById(id)?.classList.add('is-hidden');
+    const fbs = document.getElementById('fb-status'); if (fbs) fbs.textContent = '';
 
     document.getElementById('preview-img').src = cardImg(image || card.img);
     document.getElementById('preview-name').textContent = card.name;

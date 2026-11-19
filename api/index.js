@@ -1,6 +1,7 @@
 import { HttpError, getRedis } from '../lib/common.js';
 import * as lobby from '../lib/lobby.js';
 import * as game from '../lib/game.js';
+import * as feedback from '../lib/feedback.js';
 
 const routes = [
   { method: 'GET', path: /^\/api\/health$/, handler: lobby.health, needsRedis: true },
@@ -14,6 +15,7 @@ const routes = [
   { method: 'POST', path: /^\/api\/games\/([a-z0-9]{8})\/heartbeat$/, handler: game.heartbeat, needsRedis: true },
   { method: 'POST', path: /^\/api\/games\/([a-z0-9]{8})\/signal$/, handler: game.sendSignal, needsRedis: true },
   { method: 'GET', path: /^\/api\/games\/([a-z0-9]{8})\/signal$/, handler: game.recvSignal, needsRedis: true },
+  { method: 'POST', path: /^\/api\/games\/([a-z0-9]{8})\/feedback$/, handler: feedback.submit, needsRedis: true, maxBody: 1_000_000 },
 ];
 
 function sendJson(res, status, json) {
@@ -24,7 +26,7 @@ function sendJson(res, status, json) {
   res.end(JSON.stringify(json));
 }
 
-async function readBody(req) {
+async function readBody(req, maxBody = 70000) {
   if (req.body !== undefined && req.body !== null) {
     if (typeof req.body === 'object') return req.body;
     if (typeof req.body === 'string') {
@@ -41,7 +43,7 @@ async function readBody(req) {
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > 70000) {
+    if (size > maxBody) {
       throw new HttpError(413, 'too_large');
     }
     chunks.push(chunk);
@@ -90,7 +92,7 @@ export default async function handler(req, res) {
 
   let body;
   try {
-    body = await readBody(req);
+    body = await readBody(req, matchedRoute.maxBody);
   } catch (err) {
     if (err instanceof HttpError) {
       return sendJson(res, err.status, { error: err.code, message: err.message });

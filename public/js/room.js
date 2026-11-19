@@ -114,8 +114,11 @@ async function enterRoom() {
     getVideo: (pid) => document.querySelector(`.tile[data-pid="${pid}"] video`),
     isRotated: (pid) => S.rotated.has(pid),
     onHeroPick: setHero,
+    submitFeedback: (body) => api('POST', `/api/games/${S.id}/feedback`, body, S.token),
+    toast,
   });
   S.cardUI.bindSearch();
+  S.cardUI.bindFeedback();
   S.turnsUI = new TurnsUI({
     S, toast, cards: S.cards,
     act: async (body) => {
