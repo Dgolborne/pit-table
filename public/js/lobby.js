@@ -177,7 +177,8 @@ function renderGameCard(game) {
   const lockBadge = hasPassword ? `<span class="lock-badge"><i data-lucide="lock"></i></span>` : '';
 
   // Card badge (format)
-  const cardBadge = game.format ? `<span class="card-badge">${game.competitive ? '⚔ ' : ''}${escapeHtml(game.format)}</span>` : '';
+  const SHORT = { 'Ultimate Pit Fight': 'UPF', 'Classic Constructed': 'CC', 'Living Legend': 'LL', 'Silver Age': 'SA' };
+  const cardBadge = game.format ? `<span class="card-badge" title="${escapeHtml(game.format)}${game.competitive ? ' · Competitive' : ''}">${game.competitive ? '⚔ ' : ''}${escapeHtml(SHORT[game.format] || game.format)}</span>` : '';
 
   // Card meta
   let metaHtml = `
