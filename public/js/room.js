@@ -11,6 +11,7 @@ const S = {
   lastTilePids: '', lifeBatches: new Map(), leaveArmed: false,
 };
 
+window.__pit = S; // debug/test hook
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 

@@ -87,7 +87,7 @@ async def main():
         errors["Alice"] = []
 
         def _collect_console(msg):
-            if msg.type in ("error",):
+            if msg.type in ("error", "warning"):
                 errors["Alice"].append(f"[console:{msg.type}] {msg.text}")
 
         def _collect_pageerror(err):
@@ -138,7 +138,7 @@ async def main():
             errors[p["name"]] = []
 
             def _cc(msg, nm=p["name"]):
-                if msg.type == "error":
+                if msg.type in ("error", "warning"):
                     errors[nm].append(f"[console:{msg.type}] {msg.text}")
 
             def _pe(err, nm=p["name"]):
@@ -167,7 +167,7 @@ async def main():
         errors[spectator_name] = []
 
         def _cc_s(msg):
-            if msg.type == "error":
+            if msg.type in ("error", "warning"):
                 errors[spectator_name].append(f"[console:{msg.type}] {msg.text}")
 
         def _pe_s(err):
@@ -217,6 +217,12 @@ async def main():
         t0 = time.time()
         mesh_ok = await wait_until(mesh_ready, timeout=90.0, interval=1.0)
         mesh_seconds = round(time.time() - t0, 2)
+        mesh_stats = {}
+        for nm in player_names + [spectator_name]:
+            mesh_stats[nm] = await pages[nm].evaluate(
+                "() => ({me: window.__pit?.you?.pid?.slice(0,6), stats: (window.__pit?.mesh?.stats() || []).map(s => [s.pid.slice(0,6), s.state, s.initiator]),"
+                " vids: Array.from(document.querySelectorAll('#tiles .tile video')).map(v => v.videoWidth)})"
+            )
 
         # ---------- Check C: shared life ----------
         life_ok = False
@@ -438,6 +444,7 @@ async def main():
                 },
             },
             "meshSeconds": mesh_seconds,
+            "meshStats": mesh_stats,
             "errors": {nm: errs[:20] for nm, errs in errors.items()},
         }
 
