@@ -111,7 +111,7 @@ async def main():
         # Create modal
         await page.wait_for_selector("#modal-create:not(.is-hidden)", timeout=10000)
         await page.click('[data-vis="private"]')
-        await page.check("#c-has-password", force=True)
+        await page.click("#c-has-password + .knob")
         await page.fill("#c-password", "pit123")
         await page.fill("#c-player-name", "Alice")
         await page.click("#c-submit")
