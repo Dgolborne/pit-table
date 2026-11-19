@@ -20,3 +20,6 @@ const fq = await featurize(res.canon, model);
 const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
 const row = index.meta.entries.findIndex(e => e[0] === truth);
 console.log('truth row', row, 'query-vs-truth art', dot(fq.art, ft.art).toFixed(3), 'full', dot(fq.full, ft.full).toFixed(3));
+const r2 = index.meta.entries.findIndex(e => e[0] === 'U-ARC134');
+console.log('hash query', [...fq.hash], 'truth fresh', [...ft.hash], 'idx truth', [index.hash[2*row], index.hash[2*row+1]], 'idx ARC134', [index.hash[2*r2], index.hash[2*r2+1]]);
+const zeros = []; for (let i = 0; i < index.n; i++) if (index.hash[2*i] === 0 && index.hash[2*i+1] === 0) zeros.push(i); console.log('zero hashes in index', zeros.length);
