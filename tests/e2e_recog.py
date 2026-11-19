@@ -46,6 +46,7 @@ async def wait_for(page, predicate, timeout_s, poll_s=2.0):
 
 async def main():
     from playwright.async_api import async_playwright
+    from gate_unlock import unlock
 
     TEST_RESULTS.mkdir(parents=True, exist_ok=True)
 
@@ -101,6 +102,7 @@ async def main():
         browser = await pw.chromium.launch(headless=True, args=args)
         context = await browser.new_context(viewport={"width": 1400, "height": 900})
         page = await context.new_page()
+        await unlock(page)
         errors = []
 
         def on_console(msg):

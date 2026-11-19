@@ -1,6 +1,7 @@
 """Lobby parity E2E: Competitive mode badge, Use last settings, Find Match. BASE env (default dev)."""
 import asyncio, json, os, sys
 from playwright.async_api import async_playwright
+from gate_unlock import unlock
 
 BASE = os.environ.get("BASE", "http://localhost:8130")
 
@@ -8,6 +9,7 @@ BASE = os.environ.get("BASE", "http://localhost:8130")
 async def new_page(p, name):
     b = await p.chromium.launch()
     pg = await b.new_page(viewport={"width": 1400, "height": 900})
+    await unlock(pg)
     await pg.goto(BASE + "/")
     await pg.evaluate("(n) => { localStorage.clear(); localStorage.setItem('pit:name', n); }", name)
     await pg.goto(BASE + "/")

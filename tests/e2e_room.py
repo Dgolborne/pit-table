@@ -61,6 +61,7 @@ async def main():
     spectator_name = "Eve"
 
     from playwright.async_api import async_playwright
+    from gate_unlock import unlock
 
     pw = await async_playwright().start()
     browsers = []
@@ -86,6 +87,7 @@ async def main():
         browsers.append(b)
         ctx = await b.new_context(viewport={"width": 1400, "height": 900})
         page = await ctx.new_page()
+        await unlock(page)
         errors["Alice"] = []
 
         def _collect_console(msg):
@@ -140,6 +142,7 @@ async def main():
             browsers.append(b)
             ctx = await b.new_context(viewport={"width": 1400, "height": 900})
             page = await ctx.new_page()
+            await unlock(page)
             errors[p["name"]] = []
 
             def _cc(msg, nm=p["name"]):
@@ -169,6 +172,7 @@ async def main():
         browsers.append(b)
         ctx = await b.new_context(viewport={"width": 1400, "height": 900})
         page = await ctx.new_page()
+        await unlock(page)
         errors[spectator_name] = []
 
         def _cc_s(msg):
