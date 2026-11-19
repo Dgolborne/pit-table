@@ -128,7 +128,7 @@ async function enterRoom() {
       document.querySelector(`.tile[data-pid="${S.you.pid}"] video`), nx, ny, opts),
   });
   S.turnsUI.setRotatedFn((pid) => S.rotated.has(pid));
-  if (S.you.role === 'player') S.turnsUI.mountControls();
+  S.turnsUI.mountControls(); // render() hides player-only controls for spectators
   S.lastTilePids = ''; // force rebuild so every tile gets hover/click recognition listeners
   renderTiles();
   startLoops();
