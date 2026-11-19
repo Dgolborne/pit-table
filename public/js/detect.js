@@ -56,13 +56,14 @@ export function detectCard(cv, img, px, py, opts = {}) {
     const dilated = new cv.Mat();
     const kernel = cv.Mat.ones(3, 3, cv.CV_8U);
     const contours = new cv.MatVector();
+    const hierarchy = new cv.Mat();
 
     try {
       cv.cvtColor(roiMat, gray, cv.COLOR_RGBA2GRAY);
       cv.GaussianBlur(gray, blurred, new cv.Size(5, 5), 0, 0, cv.BORDER_DEFAULT);
       cv.Canny(blurred, edges, 40, 120, 3);
       cv.dilate(edges, dilated, kernel);
-      cv.findContours(dilated, contours, cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE);
+      cv.findContours(dilated, contours, hierarchy, cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE);
 
       const roiArea = rw * rh;
       let best = null; // { area, corners: [[x,y]x4] in ROI coords }
@@ -139,6 +140,7 @@ export function detectCard(cv, img, px, py, opts = {}) {
       }
     } finally {
       contours.delete();
+      hierarchy.delete();
       kernel.delete();
       dilated.delete();
       edges.delete();
