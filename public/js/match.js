@@ -74,7 +74,8 @@ export class CardIndex {
     const wFull = opts.wFull ?? 0.3;
     const wHash = opts.wHash ?? 0.2;
 
-    const { art, full, hash } = feat;
+    const { art, full } = feat;
+    const hash = this.hash; // index hashes (N*2); query hash is feat.hash
     const D = this.dim;
     const N = this.n;
     const artI8 = this.art;
