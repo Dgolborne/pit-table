@@ -128,7 +128,7 @@ const server = createServer(async (req, res) => {
       };
 
       // COOP/COEP for HTML responses
-      if (contentType.startsWith('text/html')) {
+      if (true) { // COOP/COEP on every static response (workers need it too; matches vercel.json)
         headers['Cross-Origin-Opener-Policy'] = 'same-origin';
         headers['Cross-Origin-Embedder-Policy'] = 'credentialless';
       }
