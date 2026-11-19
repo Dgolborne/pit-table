@@ -1,6 +1,9 @@
 /**
  * Full-mesh WebRTC video table (up to 6 peers) with minimal signaling.
  */
+const DEBUG = (() => { try { return !!localStorage.getItem('pit:debug'); } catch { return false; } })();
+const dlog = (...a) => { if (DEBUG) console.info('[rtc]', ...a); };
+
 export class Mesh {
   /**
    * @param {object} opts
@@ -194,6 +197,7 @@ export class Mesh {
 
       await this._waitGather(peer.pc);
 
+      dlog('send offer', pid.slice(0, 6), peer.sid);
       await this.send(pid, { type: 'description', sid: peer.sid, description: peer.pc.localDescription.toJSON() });
 
       peer.timers.offerRetryTimer = setTimeout(() => {
@@ -241,6 +245,7 @@ export class Mesh {
   }
 
   async _handleSignal(fromPid, data) {
+    dlog('recv', fromPid.slice(0, 6), data && data.type, data && data.description && data.description.type, data && data.sid, 'have', this.peers.get(fromPid)?.sid, this.peers.get(fromPid)?.remoteSid);
     if (data && data.type === 'hello') {
       // Non-initiator (re)joined: start a fresh connection from our side.
       if (this.selfPid < fromPid) {
@@ -395,6 +400,7 @@ export class Mesh {
   }
 
   restartPeer(pid) {
+    dlog('restart', pid.slice(0, 6));
     this._closePeer(pid);
     const peer = this._ensurePeer(pid);
     if (peer.initiator) {

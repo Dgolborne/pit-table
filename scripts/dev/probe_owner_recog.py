@@ -26,8 +26,9 @@ jb = call("POST", f"/api/games/{GID}/join", {"pid": BP, "name": "B"})
 async def open_page(p, pid, name, tok):
     b = await p.chromium.launch(args=["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--use-file-for-fake-video-capture=" + CAM])
     pg = await b.new_page()
+    pg.on('console', lambda m: print(name, m.text) if '[rtc]' in m.text else None)
     await pg.goto(B + "/")
-    await pg.evaluate("([pid, name, k, tok]) => { localStorage.setItem('pit:pid', pid); localStorage.setItem('pit:name', name); localStorage.setItem(k, tok); }",
+    await pg.evaluate("([pid, name, k, tok]) => { localStorage.setItem('pit:pid', pid); localStorage.setItem('pit:name', name); localStorage.setItem(k, tok); localStorage.setItem('pit:debug', '1'); }",
                       [pid, name, "pit:tok:" + GID, tok])
     await pg.goto(B + "/game/" + GID)
     return b, pg
