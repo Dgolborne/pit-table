@@ -1,6 +1,7 @@
 import { api, ApiError, me, setName, getToken, setToken, clearToken, loadCards, escapeHtml } from './api.js';
 import { Mesh } from './rtc.js';
 import { CardUI } from './cards-ui.js';
+import { TurnsUI } from './turns-ui.js';
 
 const S = {
   id: '', token: '', you: null, game: null, seats: [], spectators: [], log: [], seq: -1,
@@ -115,6 +116,19 @@ async function enterRoom() {
     onHeroPick: setHero,
   });
   S.cardUI.bindSearch();
+  S.turnsUI = new TurnsUI({
+    S, toast, cards: S.cards,
+    act: async (body) => {
+      const res = await api('POST', `/api/games/${S.id}/action`, body, S.token);
+      if (res && res.seq) S.mesh?.broadcast({ t: 'seq', seq: res.seq });
+      await refreshState();
+      return res;
+    },
+    recognizeSelf: (nx, ny, opts) => S.cardUI._recognizeFrame(
+      document.querySelector(`.tile[data-pid="${S.you.pid}"] video`), nx, ny, opts),
+  });
+  S.turnsUI.setRotatedFn((pid) => S.rotated.has(pid));
+  if (S.you.role === 'player') S.turnsUI.mountControls();
   S.lastTilePids = ''; // force rebuild so every tile gets hover/click recognition listeners
   renderTiles();
   startLoops();
@@ -175,12 +189,13 @@ function handleData(pid, obj) {
 async function refreshState() {
   const st = await api('GET', `/api/games/${S.id}/state`, undefined, S.token);
   S.you = st.you; S.game = st.game; S.seats = st.seats;
-  S.spectators = st.spectators; S.log = st.log; S.seq = st.seq;
+  S.spectators = st.spectators; S.log = st.log; S.seq = st.seq; S.turn = st.turn || null;
   renderTopbar();
   renderTiles();
   renderLog();
   renderPlayers();
   updateConnStatus();
+  S.turnsUI?.render();
 }
 
 function renderTopbar() {

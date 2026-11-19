@@ -721,3 +721,11 @@ select {
 .tile-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); pointer-events: none; }
 .modal-card-head, .modal-card-foot { background: var(--panel-2); border-color: var(--line); }
 #hover-card img[src=""] { display: none; }
+
+/* Turn order + pitch */
+.tile.is-turn { border-color: var(--accent2); box-shadow: 0 0 0 2px rgba(168,85,247,.55), 0 0 28px rgba(168,85,247,.35); }
+.tile-pitch { position: absolute; top: 10px; right: 10px; display: flex; align-items: center; gap: 6px; pointer-events: auto;
+  background: rgba(13,20,36,.82); border: 1px solid var(--line); border-radius: 999px; padding: 3px 6px 3px 10px; font-size: 12px; }
+.tile-pitch .pitch-avail { font-weight: 800; color: #facc15; }
+.pitch-btn { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); cursor: pointer; line-height: 1; padding: 0; }
+#turn-banner { color: var(--text); font-weight: 700; }

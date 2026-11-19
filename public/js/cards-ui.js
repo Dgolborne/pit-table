@@ -56,7 +56,7 @@ export class CardUI {
     this.worker.postMessage({ type: 'init' });
   }
 
-  _recognizeFrame(source, nx, ny) {
+  _recognizeFrame(source, nx, ny, opts) {
     return new Promise((resolve) => {
       if (!this.recogReady || !source || source.videoWidth === 0) { resolve(null); return; }
       const w = source.videoWidth, h = source.videoHeight;
@@ -69,7 +69,7 @@ export class CardUI {
       const timer = setTimeout(() => { this.pendingJobs.delete(id); resolve(null); }, 15000);
       this.pendingJobs.set(id, { resolve, timer });
       const buf = imageData.data.buffer;
-      this.worker.postMessage({ type: 'recognize', id, image: { data: buf, width: w, height: h }, x: nx * w, y: ny * h }, [buf]);
+      this.worker.postMessage({ type: 'recognize', id, image: { data: buf, width: w, height: h }, x: nx * w, y: ny * h, opts }, [buf]);
     });
   }
 

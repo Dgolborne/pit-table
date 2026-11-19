@@ -1,0 +1,340 @@
+import { escapeHtml } from './api.js';
+import { loadMat, MatOverlay, calibrate, PitchWatcher, zoneToVideo, ZONES } from './mat.js';
+
+export class TurnsUI {
+  constructor({ S, act, toast, recognizeSelf, cards }) {
+    this.S = S;
+    this.act = act;
+    this.toast = toast;
+    this.recognizeSelf = recognizeSelf;
+    this.cards = cards;
+    this.mat = loadMat();
+    this.autoPitch = true;
+    try {
+      this.autoPitch = localStorage.getItem('pit:autopitch') !== '0';
+    } catch {}
+    this.watcher = new PitchWatcher({
+      recognize: (nx, ny) => recognizeSelf(nx, ny, { detect: { cardW: this._zoneCardW() } }),
+      cards,
+      onPitch: (c) => this._autoPitch(c),
+    });
+    this.isRotatedFn = () => false;
+    this._mounted = false;
+    this._lastTurnN = null;
+  }
+
+  setRotatedFn(fn) {
+    this.isRotatedFn = fn;
+  }
+
+  isRotated(pid) {
+    return this.isRotatedFn ? this.isRotatedFn(pid) : false;
+  }
+
+  mountControls() {
+    if (this._mounted) return;
+    this._mounted = true;
+
+    const controls = document.getElementById('controls');
+    if (controls) {
+      const frag = document.createDocumentFragment();
+
+      const btnStart = document.createElement('button');
+      btnStart.id = 'btn-start';
+      btnStart.className = 'button is-small btn-ghost';
+      btnStart.innerHTML = `<i data-lucide="play"></i> Start game`;
+      frag.appendChild(btnStart);
+
+      const btnEndTurn = document.createElement('button');
+      btnEndTurn.id = 'btn-end-turn';
+      btnEndTurn.className = 'button is-small btn-grad';
+      btnEndTurn.innerHTML = `<i data-lucide="skip-forward"></i> End turn`;
+      frag.appendChild(btnEndTurn);
+
+      const btnCalibrate = document.createElement('button');
+      btnCalibrate.id = 'btn-calibrate';
+      btnCalibrate.className = 'button is-small btn-ghost';
+      btnCalibrate.innerHTML = `<i data-lucide="scan"></i> Calibrate mat`;
+      frag.appendChild(btnCalibrate);
+
+      const label = document.createElement('label');
+      label.className = 'pt-chip';
+      label.title = 'Auto-count cards placed in your PITCH zone during your turn';
+      const chk = document.createElement('input');
+      chk.type = 'checkbox';
+      chk.id = 'chk-autopitch';
+      chk.checked = this.autoPitch;
+      label.appendChild(chk);
+      label.append(' Auto pitch');
+      frag.appendChild(label);
+
+      controls.appendChild(frag);
+    }
+
+    const tableFormat = document.getElementById('table-format');
+    if (tableFormat && tableFormat.parentNode) {
+      const banner = document.createElement('span');
+      banner.id = 'turn-banner';
+      banner.className = 'pt-chip is-hidden';
+      tableFormat.parentNode.insertBefore(banner, tableFormat.nextSibling);
+    }
+
+    window.lucide?.createIcons();
+
+    // Bind start button with confirm toggle
+    const btnStart = document.getElementById('btn-start');
+    if (btnStart) {
+      let confirming = false;
+      let confirmTimer = null;
+      let originalText = '';
+      btnStart.addEventListener('click', async () => {
+        if (!this.S.turn) {
+          try { await this.act({ type: 'start' }); } catch (err) { this.toast(err.message || 'Failed to start game'); }
+          return;
+        }
+        if (!confirming) {
+          confirming = true;
+          originalText = btnStart.innerHTML;
+          btnStart.innerHTML = `<i data-lucide="play"></i> Click again to restart`;
+          window.lucide?.createIcons();
+          confirmTimer = setTimeout(() => {
+            confirming = false;
+            btnStart.innerHTML = originalText;
+            window.lucide?.createIcons();
+          }, 3000);
+        } else {
+          clearTimeout(confirmTimer);
+          confirming = false;
+          btnStart.innerHTML = originalText;
+          window.lucide?.createIcons();
+          try {
+            await this.act({ type: 'start' });
+          } catch (err) {
+            this.toast(err.message || 'Failed to start game');
+          }
+        }
+      });
+    }
+
+    const btnEndTurn = document.getElementById('btn-end-turn');
+    if (btnEndTurn) {
+      btnEndTurn.addEventListener('click', async () => {
+        try {
+          await this.act({ type: 'endTurn' });
+        } catch (err) {
+          this.toast(err.message || 'Failed to end turn');
+        }
+      });
+    }
+
+    const btnCalibrate = document.getElementById('btn-calibrate');
+    if (btnCalibrate) {
+      btnCalibrate.addEventListener('click', () => {
+        const tile = document.querySelector(`.tile[data-pid="${this.S.you.pid}"]`);
+        if (!tile) {
+          this.toast('Your tile not found');
+          return;
+        }
+        calibrate(tile, {
+          isRotated: () => this.isRotated(this.S.you.pid),
+          onDone: (m) => {
+            this.mat = m;
+            this.watcher.setMat(m);
+            this.showOverlay(4000);
+            this.toast('Mat calibrated');
+          },
+          onCancel: () => this.toast('Calibration cancelled'),
+        });
+      });
+    }
+
+    const chkAutoPitch = document.getElementById('chk-autopitch');
+    if (chkAutoPitch) {
+      chkAutoPitch.addEventListener('change', () => {
+        this.autoPitch = chkAutoPitch.checked;
+        try {
+          localStorage.setItem('pit:autopitch', this.autoPitch ? '1' : '0');
+        } catch {}
+      });
+    }
+
+    // Event delegation on #tiles for pitch buttons
+    const tiles = document.getElementById('tiles');
+    if (tiles) {
+      tiles.addEventListener('click', async (e) => {
+        const useBtn = e.target.closest('.pitch-use');
+        const gainBtn = e.target.closest('.pitch-gain');
+        const resetBtn = e.target.closest('.pitch-reset');
+        if (!useBtn && !gainBtn && !resetBtn) return;
+
+        e.stopPropagation();
+        e.preventDefault();
+
+        const tile = e.target.closest('.tile');
+        if (!tile) return;
+        const pid = tile.dataset.pid;
+        if (!pid) return;
+
+        let body;
+        if (useBtn) {
+          body = { type: 'pitch', op: 'use', amount: e.shiftKey ? 3 : 1, target: pid };
+        } else if (gainBtn) {
+          body = { type: 'pitch', op: 'gain', amount: 1, target: pid };
+        } else {
+          body = { type: 'pitch', op: 'reset', target: pid };
+        }
+
+        try {
+          await this.act(body);
+        } catch (err) {
+          this.toast(err.message || 'Pitch action failed');
+        }
+      });
+    }
+  }
+
+  render() {
+    const S = this.S;
+    const me = S.you?.pid;
+    const isSpectator = S.you?.role === 'spectator';
+    const isHost = me === S.game?.hostPid;
+    const turn = S.turn;
+
+    // Banner
+    const banner = document.getElementById('turn-banner');
+    if (banner) {
+      if (turn) {
+        const currentName = this._nameFor(turn.current);
+        const youSuffix = turn.current === me ? ' (you)' : '';
+        const dirIcon = turn.dir === 1 ? '↻' : '↺';
+        banner.textContent = `Turn ${turn.n} · ${currentName}${youSuffix} ${dirIcon}`;
+        banner.classList.remove('is-hidden');
+      } else {
+        banner.classList.add('is-hidden');
+      }
+    }
+
+    // Start button visibility
+    const btnStart = document.getElementById('btn-start');
+    if (btnStart) {
+      const show = !isSpectator && isHost && S.you?.role === 'player';
+      btnStart.style.display = show ? '' : 'none';
+      if (show) {
+        const label = turn ? 'Restart' : 'Start game';
+        const icon = btnStart.querySelector('i');
+        const textNode = [...btnStart.childNodes].find(n => n.nodeType === 3 && n.textContent.trim());
+        if (textNode) textNode.textContent = ` ${label}`;
+      }
+    }
+
+    // End turn button visibility
+    const btnEndTurn = document.getElementById('btn-end-turn');
+    if (btnEndTurn) {
+      const show = !isSpectator && turn && (me === turn.current || isHost);
+      btnEndTurn.style.display = show ? '' : 'none';
+    }
+
+    // Calibrate and autopitch visibility
+    const btnCalibrate = document.getElementById('btn-calibrate');
+    if (btnCalibrate) {
+      btnCalibrate.style.display = isSpectator ? 'none' : '';
+    }
+    const chkAutoPitch = document.getElementById('chk-autopitch');
+    if (chkAutoPitch) {
+      const parentLabel = chkAutoPitch.closest('label');
+      if (parentLabel) parentLabel.style.display = isSpectator ? 'none' : '';
+    }
+
+    // Tiles: turn highlight + pitch UI
+    for (const tile of document.querySelectorAll('.tile[data-pid]')) {
+      const pid = tile.dataset.pid;
+      const isCurrent = turn && pid === turn.current;
+      tile.classList.toggle('is-turn', !!isCurrent);
+
+      let overlay = tile.querySelector('.tile-overlay');
+      if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.className = 'tile-overlay';
+        tile.appendChild(overlay);
+      }
+
+      let pitchEl = overlay.querySelector('.tile-pitch');
+      if (!pitchEl) {
+        pitchEl = document.createElement('div');
+        pitchEl.className = 'tile-pitch';
+        pitchEl.innerHTML = `
+          <span class="pitch-avail" title="Available resources"></span>
+          <span class="pitch-detail pt-muted"></span>
+          <button class="pitch-btn pitch-use" title="Spend 1 (shift = 3)">−</button>
+          <button class="pitch-btn pitch-gain" title="Gain 1 resource">+</button>
+          <button class="pitch-btn pitch-reset" title="Reset pitch">⟲</button>
+        `;
+        overlay.appendChild(pitchEl);
+      }
+
+      const seat = S.seats?.find(s => s.pid === pid);
+      const pitch = seat?.pitch || { gen: 0, used: 0, avail: 0, cards: [] };
+
+      const availEl = pitchEl.querySelector('.pitch-avail');
+      if (availEl) availEl.textContent = `⚡ ${pitch.avail}`;
+
+      const detailEl = pitchEl.querySelector('.pitch-detail');
+      if (detailEl) {
+        detailEl.textContent = `${pitch.gen} pitched · ${pitch.used} used`;
+        const cardList = pitch.cards.map(c => `${c.name} (+${c.pitch})`).join('\n') || 'Nothing pitched yet';
+        detailEl.title = cardList;
+      }
+
+      // Hide buttons for spectators
+      const btns = pitchEl.querySelectorAll('.pitch-btn');
+      for (const b of btns) {
+        b.style.display = isSpectator ? 'none' : '';
+      }
+    }
+
+    // Watcher
+    const active = this.autoPitch && this.mat && turn && turn.current === me && S.you?.role === 'player';
+    this.watcher.setMat(this.mat);
+    this.watcher.setActive(active);
+
+    if (turn && turn.current === me && this._lastTurnN !== turn.n) {
+      this.showOverlay(3000);
+    }
+    this._lastTurnN = turn ? turn.n : null;
+  }
+
+  _nameFor(pid) {
+    if (!pid) return '?';
+    const seat = this.S.seats?.find(s => s.pid === pid);
+    return seat?.name || 'Unknown';
+  }
+
+  _autoPitch(c) {
+    this.act({ type: 'pitch', op: 'add', card: { name: c.name, pitch: c.pitch } })
+      .then(() => this.toast(`Pitched ${c.name} (+${c.pitch})`))
+      .catch((err) => this.toast(err.message || 'Auto-pitch failed'));
+  }
+
+  _zoneCardW() {
+    if (!this.mat) return undefined;
+    const tile = document.querySelector(`.tile[data-pid="${this.S.you?.pid}"]`);
+    if (!tile) return undefined;
+    const video = tile.querySelector('video');
+    if (!video || !video.videoWidth) return undefined;
+    const zone = zoneToVideo(this.mat, ZONES.pitch);
+    return (zone.x1 - zone.x0) * video.videoWidth;
+  }
+
+  showOverlay(ms) {
+    if (!this.mat) return;
+    const tile = document.querySelector(`.tile[data-pid="${this.S.you?.pid}"]`);
+    if (!tile) return;
+    const ov = new MatOverlay(tile, { isRotated: () => this.isRotated(this.S.you.pid) });
+    ov.draw(this.mat, { highlight: 'pitch' });
+    setTimeout(() => ov.hide(), ms);
+  }
+
+  destroy() {
+    this.watcher.stop();
+  }
+}
