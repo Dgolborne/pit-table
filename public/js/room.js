@@ -115,6 +115,7 @@ async function enterRoom() {
     onHeroPick: setHero,
   });
   S.cardUI.bindSearch();
+  S.lastTilePids = ''; // force rebuild so every tile gets hover/click recognition listeners
   renderTiles();
   startLoops();
   // ?norecog=1 skips loading the recognizer (low-power devices / load tests)
