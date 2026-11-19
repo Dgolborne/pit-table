@@ -22,6 +22,15 @@ export class Mesh {
     this.maxBitrate = maxBitrate;
     this.peers = new Map();
     this.localStream = null;
+    this._queues = new Map(); // pid -> Promise; all signaling work for a peer runs serially
+  }
+
+  /** Run fn after all previously queued work for this pid (signaling must never interleave). */
+  _enqueue(pid, fn) {
+    const prev = this._queues.get(pid) || Promise.resolve();
+    const next = prev.then(fn).catch((err) => console.warn('[rtc]', pid, err));
+    this._queues.set(pid, next);
+    return next;
   }
 
   /**
@@ -78,13 +87,13 @@ export class Mesh {
         if (state === 'connected') {
           this._applyEncoding(peer);
         } else if (state === 'failed' && peer.initiator) {
-          this._offer(pid, { iceRestart: true }).catch((err) => console.warn('[rtc]', pid, err));
+          this._enqueue(pid, () => this._offer(pid, { iceRestart: true }));
         } else if (state === 'disconnected' && peer.initiator) {
           clearTimeout(peer.timers.disconnectedTimer);
           peer.timers.disconnectedTimer = setTimeout(() => {
             try {
               if (pc.connectionState === 'disconnected') {
-                this._offer(pid, { iceRestart: true }).catch((err) => console.warn('[rtc]', pid, err));
+                this._enqueue(pid, () => this._offer(pid, { iceRestart: true }));
               }
             } catch (err) {
               console.warn('[rtc]', pid, err);
@@ -190,9 +199,10 @@ export class Mesh {
       peer.timers.offerRetryTimer = setTimeout(() => {
         try {
           if (peer.pc.signalingState === 'have-local-offer' && peer.retries++ < 5) {
-            peer.pc.setLocalDescription({ type: 'rollback' })
-              .then(() => this._offer(pid, opts))
-              .catch((err) => console.warn('[rtc]', pid, err));
+            this._enqueue(pid, async () => {
+              if (peer.pc.signalingState === 'have-local-offer') await peer.pc.setLocalDescription({ type: 'rollback' });
+              await this._offer(pid, opts);
+            });
           }
         } catch (err) {
           console.warn('[rtc]', pid, err);
@@ -229,7 +239,11 @@ export class Mesh {
    * @param {string} fromPid
    * @param {object} data
    */
-  async handleSignal(fromPid, data) {
+  handleSignal(fromPid, data) {
+    return this._enqueue(fromPid, () => this._handleSignal(fromPid, data));
+  }
+
+  async _handleSignal(fromPid, data) {
     if (data && data.type === 'hello') {
       // Non-initiator (re)joined: start a fresh connection from our side.
       if (this.selfPid < fromPid) {
@@ -260,7 +274,15 @@ export class Mesh {
           await peer.pc.setLocalDescription({ type: 'rollback' });
         }
 
-        await peer.pc.setRemoteDescription(desc);
+        try {
+          await peer.pc.setRemoteDescription(desc);
+        } catch (err) {
+          console.warn('[rtc]', fromPid, 'offer rejected, recreating pc', err && err.message);
+          this._closePeer(fromPid);
+          peer = this._ensurePeer(fromPid);
+          peer.remoteSid = data.sid || null;
+          await peer.pc.setRemoteDescription(desc);
+        }
 
         for (const t of peer.pc.getTransceivers()) {
           t.direction = 'sendrecv';
@@ -309,7 +331,8 @@ export class Mesh {
         this.send(pid, { type: 'hello' }).catch((err) => console.warn('[rtc]', pid, err));
       }
       if (peer.initiator && !peer.lastOfferAt) {
-        this._offer(pid).catch((err) => console.warn('[rtc]', pid, err));
+        peer.lastOfferAt = Date.now(); // mark immediately so the next sync doesn't double-offer
+        this._enqueue(pid, () => this._offer(pid));
       }
     }
   }
@@ -361,7 +384,9 @@ export class Mesh {
     this._closePeer(pid);
     const peer = this._ensurePeer(pid);
     if (peer.initiator) {
-      this._offer(pid).catch((err) => console.warn('[rtc]', pid, err));
+      peer.lastOfferAt = Date.now();
+      // Called from inside the queue (hello) or outside; offer after current work either way.
+      setTimeout(() => this._enqueue(pid, () => this._offer(pid)), 0);
     }
   }
 

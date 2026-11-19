@@ -261,6 +261,10 @@ async def main():
             print(f"Life check error: {e}")
             life_ok = False
 
+        life_snapshot = {}
+        for nm in player_names + [spectator_name]:
+            life_snapshot[nm] = await pages[nm].evaluate(
+                "(pid) => { const el = document.querySelector('.tile[data-pid=\"' + pid + '\"] .life-value'); return el ? el.textContent : null; }", alice_pid)
         # ---------- Check D: hero ----------
         hero_ok = False
         try:
@@ -445,6 +449,8 @@ async def main():
             },
             "meshSeconds": mesh_seconds,
             "meshStats": mesh_stats,
+            "lifeSnapshot": life_snapshot,
+            "alicePid": alice_pid,
             "errors": {nm: errs[:20] for nm, errs in errors.items()},
         }
 
