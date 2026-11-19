@@ -191,14 +191,16 @@ async def main():
         player_names = ["Alice", "Bob", "Cara", "Dan"]
 
         # ---------- Check A: tiles ----------
-        tiles_ok = True
-        for nm in player_names + [spectator_name]:
-            pg = pages[nm]
-            count = await pg.evaluate(
-                "() => document.querySelectorAll('#tiles .tile[data-pid]').length"
-            )
-            if count != 4:
-                tiles_ok = False
+        async def tiles_ready():
+            for nm in player_names + [spectator_name]:
+                count = await pages[nm].evaluate(
+                    "() => document.querySelectorAll('#tiles .tile[data-pid]').length"
+                )
+                if count != 4:
+                    return False
+            return True
+
+        tiles_ok = await wait_until(tiles_ready, timeout=30.0, interval=1.0)
 
         # ---------- Check B: video mesh ----------
         async def mesh_ready():
