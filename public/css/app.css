@@ -717,3 +717,7 @@ select {
 #sidebar { grid-row: 2 / span 2; grid-column: 2; }
 #controls { grid-column: 1; }
 @media (max-width: 900px) { #sidebar { grid-row: auto; grid-column: auto; } }
+
+.tile-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); pointer-events: none; }
+.modal-card-head, .modal-card-foot { background: var(--panel-2); border-color: var(--line); }
+#hover-card img[src=""] { display: none; }

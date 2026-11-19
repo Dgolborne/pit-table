@@ -1,0 +1,432 @@
+// public/js/cards-ui.js
+import { cardImg, searchCards, escapeHtml, pitchClass } from './api.js';
+
+export class CardUI {
+  constructor({ cards, selfPid, sendData, getVideo, isRotated, onHeroPick }) {
+    this.cards = cards;
+    this.selfPid = selfPid;
+    this.sendData = sendData;
+    this.getVideo = getVideo;
+    this.isRotated = isRotated;
+    this.onHeroPick = onHeroPick;
+
+    this.byName = new Map();
+    for (const c of cards) {
+      if (!this.byName.has(c.name)) this.byName.set(c.name, []);
+      this.byName.get(c.name).push(c);
+    }
+    for (const list of this.byName.values()) {
+      list.sort((a, b) => (a.pitch || 0) - (b.pitch || 0));
+    }
+
+    this.worker = null;
+    this.recogReady = false;
+    this.pendingJobs = new Map();
+    this.pendingReplies = new Map();
+    this.cache = new Map();
+    this.lastEvent = null;
+    this.stillTimer = null;
+    this._searchDebounce = null;
+  }
+
+  // --- Recognizer worker ---
+  startRecognizer() {
+    if (this.worker) return;
+    const status = document.getElementById('recog-status');
+    this.worker = new Worker('/js/recog-worker.js');
+    this.worker.onmessage = (e) => {
+      const m = e.data;
+      if (m.type === 'progress') {
+        if (status) status.textContent = `Card recognition: loading ${Math.round(m.pct)}%`;
+      } else if (m.type === 'ready') {
+        this.recogReady = true;
+        if (status) { status.textContent = 'Card recognition: ready'; status.classList.add('is-green'); }
+      } else if (m.type === 'error') {
+        if (status) status.textContent = 'Card recognition: error';
+        console.error('Recognizer error', m);
+      } else if (m.type === 'result') {
+        const job = this.pendingJobs.get(m.id);
+        if (job) { clearTimeout(job.timer); this.pendingJobs.delete(m.id); job.resolve(m.error ? { error: m.error } : m); }
+      }
+    };
+    this.worker.onerror = (err) => {
+      console.error('Recognizer worker error', err);
+      if (status) status.textContent = 'Card recognition: error';
+    };
+    this.worker.postMessage({ type: 'init' });
+  }
+
+  _recognizeFrame(source, nx, ny) {
+    return new Promise((resolve) => {
+      if (!this.recogReady || !source || source.videoWidth === 0) { resolve(null); return; }
+      const w = source.videoWidth, h = source.videoHeight;
+      const canvas = new OffscreenCanvas(w, h);
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(source, 0, 0, w, h);
+      let imageData;
+      try { imageData = ctx.getImageData(0, 0, w, h); } catch { resolve(null); return; }
+      const id = 'r' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+      const timer = setTimeout(() => { this.pendingJobs.delete(id); resolve(null); }, 8000);
+      this.pendingJobs.set(id, { resolve, timer });
+      const buf = imageData.data.buffer;
+      this.worker.postMessage({ type: 'recognize', id, image: { data: buf, width: w, height: h }, x: nx * w, y: ny * h }, [buf]);
+    });
+  }
+
+  // --- Coordinates ---
+  _eventToVideoNorm(e, video, rotated) {
+    const rect = video.getBoundingClientRect();
+    const elW = rect.width, elH = rect.height;
+    if (elW === 0 || elH === 0) return null;
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw || !vh) return null;
+    const scale = Math.min(elW / vw, elH / vh);
+    const cw = vw * scale, ch = vh * scale;
+    const offX = (elW - cw) / 2, offY = (elH - ch) / 2;
+    const x = e.clientX - rect.left, y = e.clientY - rect.top;
+    if (x < offX || x > offX + cw || y < offY || y > offY + ch) return null;
+    let nx = (x - offX) / cw, ny = (y - offY) / ch;
+    if (rotated) { nx = 1 - nx; ny = 1 - ny; }
+    return { nx, ny };
+  }
+
+  _normToDisplay(video, rotated, nx, ny) {
+    const rect = video.getBoundingClientRect();
+    const elW = rect.width, elH = rect.height;
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw || !vh) return { x: 0, y: 0 };
+    const scale = Math.min(elW / vw, elH / vh);
+    const cw = vw * scale, ch = vh * scale;
+    const offX = (elW - cw) / 2, offY = (elH - ch) / 2;
+    let x = nx, y = ny;
+    if (rotated) { x = 1 - x; y = 1 - y; }
+    return { x: offX + x * cw, y: offY + y * ch };
+  }
+
+  // --- Tile attach ---
+  attachTile(tileEl, pid) {
+    const video = tileEl.querySelector('video');
+    if (!video) return;
+    const rotated = () => this.isRotated(pid);
+
+    video.addEventListener('mousemove', (e) => {
+      if (e.target.closest('.tile-life') || e.target.closest('.tile-top')) return;
+      this.lastEvent = e;
+      clearTimeout(this.stillTimer);
+      this.stillTimer = setTimeout(() => {
+        const ev = this.lastEvent;
+        if (!ev) return;
+        const n = this._eventToVideoNorm(ev, video, rotated());
+        if (n) this.lookup(pid, n.nx, n.ny, 'hover', ev.clientX, ev.clientY);
+      }, 300);
+    });
+
+    video.addEventListener('mouseleave', () => {
+      clearTimeout(this.stillTimer);
+      this.lastEvent = null;
+      this.hideHover();
+      const box = tileEl.querySelector('.recog-box');
+      if (box) box.innerHTML = '';
+    });
+
+    video.addEventListener('click', (e) => {
+      if (e.target.closest('.tile-life') || e.target.closest('.tile-top')) return;
+      const n = this._eventToVideoNorm(e, video, rotated());
+      if (n) this.lookup(pid, n.nx, n.ny, 'pin', e.clientX, e.clientY);
+    });
+  }
+
+  // --- Lookup ---
+  async lookup(pid, nx, ny, mode, cx, cy) {
+    const key = `${pid}:${Math.round(nx * 25)}:${Math.round(ny * 25)}`;
+    const now = Date.now();
+    const hit = this.cache.get(key);
+    if (hit && now - hit.t < 6000) {
+      this.show(pid, hit.r, mode, cx, cy);
+      return;
+    }
+
+    let result;
+    if (pid === this.selfPid) {
+      result = await this._recognizeFrame(this.getVideo(this.selfPid), nx, ny);
+      if (result) result.source = 'local';
+    } else {
+      const id = 'q' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+      let reply = null;
+      const p = new Promise((res) => {
+        const t = setTimeout(() => { this.pendingReplies.delete(id); res(null); }, 2500);
+        this.pendingReplies.set(id, (r) => { clearTimeout(t); res(r); });
+      });
+      const ok = this.sendData(pid, { t: 'recog-req', id, x: nx, y: ny });
+      if (!ok) {
+        this.pendingReplies.delete(id);
+        reply = null;
+      } else {
+        reply = await p;
+      }
+      if (reply && !reply.error) {
+        result = reply;
+      } else {
+        result = await this._recognizeFrame(this.getVideo(pid), nx, ny);
+        if (result) result.lowRes = true;
+      }
+    }
+
+    // Stale guard for hover
+    if (mode === 'hover' && this.lastEvent) {
+      const video = this.getVideo(pid);
+      if (video) {
+        const n2 = this._eventToVideoNorm(this.lastEvent, video, this.isRotated(pid));
+        if (n2) {
+          const key2 = `${pid}:${Math.round(n2.nx * 25)}:${Math.round(n2.ny * 25)}`;
+          if (key2 !== key) return;
+        }
+      }
+    }
+
+    this.cache.set(key, { t: now, r: result });
+    this.show(pid, result, mode, cx, cy);
+  }
+
+  async handleData(pid, msg) {
+    if (!msg || !msg.t) return;
+    if (msg.t === 'recog-req') {
+      const r = await this._recognizeFrame(this.getVideo(this.selfPid), msg.x, msg.y);
+      this.sendData(pid, { t: 'recog-res', id: msg.id, r });
+    } else if (msg.t === 'recog-res') {
+      const cb = this.pendingReplies.get(msg.id);
+      if (cb) { this.pendingReplies.delete(msg.id); cb(msg.r); }
+    }
+  }
+
+  // --- Resolve & show ---
+  resolveCard(result) {
+    if (!result || result.error || !result.results?.length) return null;
+    const top = result.results[0];
+    let card = this.cards[top.cardIndex];
+    if (!card) return null;
+    const detected = result.pitch?.pitch;
+    if (detected && card.pitch && detected !== card.pitch) {
+      const variants = this.byName.get(card.name);
+      if (variants) {
+        const v = variants.find(c => c.pitch === detected);
+        if (v) card = v;
+      }
+    }
+    const image = card.images.includes(top.image) ? top.image : card.img;
+    return {
+      card,
+      image,
+      conf: result.conf,
+      alts: result.results.slice(1, 4).map(a => this.cards[a.cardIndex]).filter(Boolean),
+      lowRes: !!result.lowRes,
+    };
+  }
+
+  show(pid, result, mode, cx, cy) {
+    const res = this.resolveCard(result);
+    // Draw quad
+    const tile = document.querySelector(`.tile[data-pid="${pid}"]`);
+    if (tile) {
+      const box = tile.querySelector('.recog-box');
+      const video = tile.querySelector('video');
+      if (box && video && result?.quad) {
+        const rect = video.getBoundingClientRect();
+        const elW = rect.width, elH = rect.height;
+        const rotated = this.isRotated(pid);
+        const pts = result.quad.map(p => {
+          const d = this._normToDisplay(video, rotated, p[0], p[1]);
+          return `${d.x},${d.y}`;
+        }).join(' ');
+        box.innerHTML = `<svg width="100%" height="100%" viewBox="0 0 ${elW} ${elH}"><polygon points="${pts}" fill="rgba(168,85,247,0.15)" stroke="#a855f7" stroke-width="2"/></svg>`;
+      } else if (box) {
+        box.innerHTML = '';
+      }
+    }
+
+    const hover = document.getElementById('hover-card');
+    if (!hover) return;
+
+    if (mode === 'hover') {
+      if (res) {
+        document.getElementById('hover-img').src = cardImg(res.image);
+        document.getElementById('hover-name').textContent = res.card.name;
+        const confEl = document.getElementById('hover-conf');
+        confEl.style.width = Math.round((res.conf || 0) * 100) + '%';
+        document.getElementById('hover-note').textContent = res.lowRes ? 'Low-res guess' : ((res.conf || 0) < 0.2 ? 'Not sure — click to try again' : '');
+      } else {
+        document.getElementById('hover-img').src = '';
+        document.getElementById('hover-name').textContent = '';
+        document.getElementById('hover-conf').style.width = '0%';
+        document.getElementById('hover-note').textContent = 'No card found';
+      }
+      // Position
+      const hw = 260, hh = hover.offsetHeight || 380;
+      let left = cx + 18, top = cy + 18;
+      if (left + hw > window.innerWidth) left = cx - hw - 18;
+      if (top + hh > window.innerHeight) top = cy - hh - 18;
+      hover.style.left = left + 'px';
+      hover.style.top = top + 'px';
+      hover.classList.add('show');
+    } else if (mode === 'pin') {
+      if (res) this.preview(res.card, { image: res.image, source: 'Recognized on camera', alts: res.alts });
+    }
+  }
+
+  hideHover() {
+    const hover = document.getElementById('hover-card');
+    if (hover) hover.classList.remove('show');
+  }
+
+  // --- Sidebar preview ---
+  preview(card, { image, source, alts } = {}) {
+    const empty = document.getElementById('preview-empty');
+    const pc = document.getElementById('preview-card');
+    if (!empty || !pc) return;
+    empty.classList.add('is-hidden');
+    pc.classList.remove('is-hidden');
+
+    document.getElementById('preview-img').src = cardImg(image || card.img);
+    document.getElementById('preview-name').textContent = card.name;
+    const pitchEl = document.getElementById('preview-pitch');
+    pitchEl.className = 'pitch-dot ' + pitchClass(card.pitch);
+    document.getElementById('preview-type').textContent = card.typeText || '';
+
+    // Stats
+    const stats = [];
+    if (card.cost !== undefined) stats.push(`Cost ${card.cost}`);
+    if (card.power !== undefined) stats.push(`Power ${card.power}`);
+    if (card.defense !== undefined) stats.push(`Defense ${card.defense}`);
+    if (card.life !== undefined) stats.push(`Life ${card.life}`);
+    if (card.intellect !== undefined) stats.push(`Int ${card.intellect}`);
+    document.getElementById('preview-stats').textContent = stats.join(' · ');
+
+    // Text with token replacement
+    let text = card.text || '';
+    text = text.replace(/\{r\}/g, 'Resource').replace(/\{p\}/g, 'Power').replace(/\{d\}/g, 'Defense').replace(/\{i\}/g, 'Intellect').replace(/\{h\}/g, 'Life');
+    document.getElementById('preview-text').textContent = text;
+
+    document.getElementById('preview-source').textContent = source || '';
+
+    // Variants
+    const list = this.byName.get(card.name) || [card];
+    const idx = list.findIndex(c => c === card);
+    const label = document.getElementById('variant-label');
+    if (list.length > 1) {
+      label.textContent = `${idx + 1}/${list.length}`;
+      document.querySelector('.variant-nav').style.display = '';
+    } else {
+      label.textContent = '';
+      document.querySelector('.variant-nav').style.display = 'none';
+    }
+
+    // Alts
+    const altsEl = document.getElementById('preview-alts');
+    if (altsEl) {
+      altsEl.innerHTML = '';
+      for (const alt of (alts || []).slice(0, 3)) {
+        if (!alt) continue;
+        const img = document.createElement('img');
+        img.src = cardImg(alt.img);
+        img.alt = alt.name;
+        img.title = alt.name;
+        img.style.width = '48px';
+        img.style.height = '48px';
+        img.style.objectFit = 'cover';
+        img.style.cursor = 'pointer';
+        img.addEventListener('click', () => this.preview(alt, { source: source }));
+        altsEl.appendChild(img);
+      }
+    }
+
+    // Variant nav handlers (rebind to avoid duplicates)
+    const prevBtn = document.getElementById('variant-prev');
+    const nextBtn = document.getElementById('variant-next');
+    if (prevBtn && nextBtn) {
+      prevBtn.onclick = () => {
+        const i2 = list.findIndex(c => c === this._currentCard);
+        const ni = (i2 - 1 + list.length) % list.length;
+        this.preview(list[ni], { source, alts });
+      };
+      nextBtn.onclick = () => {
+        const i2 = list.findIndex(c => c === this._currentCard);
+        const ni = (i2 + 1) % list.length;
+        this.preview(list[ni], { source, alts });
+      };
+    }
+    this._currentCard = card;
+  }
+
+  // --- Search ---
+  bindSearch() {
+    const input = document.getElementById('search');
+    const results = document.getElementById('search-results');
+    if (!input || !results) return;
+
+    input.addEventListener('input', () => {
+      clearTimeout(this._searchDebounce);
+      this._searchDebounce = setTimeout(() => {
+        const q = input.value.trim();
+        if (!q) { results.innerHTML = ''; return; }
+        const found = searchCards(this.cards, q, { limit: 12 });
+        results.innerHTML = '';
+        for (const c of found) {
+          const li = document.createElement('li');
+          li.dataset.i = this.cards.indexOf(c);
+          li.style.cssText = 'display:flex;align-items:center;gap:8px;padding:4px;cursor:pointer;border-radius:4px';
+          li.innerHTML = `<img src="${cardImg(c.img)}" alt="" loading="lazy" style="width:36px;height:36px;object-fit:cover"><span class="is-size-7">${escapeHtml(c.name)}</span><span class="pitch-dot ${pitchClass(c.pitch)}"></span>`;
+          li.addEventListener('click', () => this.preview(c));
+          results.appendChild(li);
+        }
+      }, 120);
+    });
+
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { input.value = ''; results.innerHTML = ''; }
+    });
+  }
+
+  // --- Hero picker ---
+  openHeroPicker() {
+    const modal = document.getElementById('modal-hero');
+    const searchInput = document.getElementById('hero-search');
+    const results = document.getElementById('hero-results');
+    if (!modal || !searchInput || !results) return;
+
+    modal.classList.add('is-active');
+    searchInput.value = '';
+    searchInput.focus();
+
+    const renderList = (list) => {
+      results.innerHTML = '';
+      for (const c of list) {
+        const li = document.createElement('li');
+        li.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px;cursor:pointer;border-radius:4px';
+        li.innerHTML = `<img src="${cardImg(c.img)}" alt="" loading="lazy" style="width:36px;height:36px;object-fit:cover"><span class="is-size-7">${escapeHtml(c.name)}</span><span class="pt-muted is-size-7">Life ${c.life ?? '?'}</span>`;
+        li.addEventListener('click', () => {
+          const setLife = document.getElementById('hero-setlife')?.checked ?? false;
+          this.onHeroPick(c, setLife);
+          modal.classList.remove('is-active');
+        });
+        results.appendChild(li);
+      }
+    };
+
+    // Initial list
+    let heroes = this.cards.filter(c => c.hero && c.upf !== false).slice(0, 40);
+    heroes.sort((a, b) => a.name.localeCompare(b.name));
+    renderList(heroes);
+
+    searchInput.oninput = () => {
+      const q = searchInput.value.trim();
+      if (!q) { renderList(heroes); return; }
+      const found = searchCards(this.cards, q, { heroOnly: true, limit: 40 });
+      renderList(found);
+    };
+
+    // Close handlers
+    const close = () => modal.classList.remove('is-active');
+    modal.querySelectorAll('[data-close]').forEach(btn => btn.onclick = close);
+    modal.querySelector('.modal-background')?.addEventListener('click', close);
+  }
+}

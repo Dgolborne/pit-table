@@ -1,0 +1,510 @@
+import { api, ApiError, me, setName, getToken, setToken, clearToken, loadCards, escapeHtml } from './api.js';
+import { Mesh } from './rtc.js';
+import { CardUI } from './cards-ui.js';
+
+const S = {
+  id: '', token: '', you: null, game: null, seats: [], spectators: [], log: [], seq: -1,
+  mesh: null, cardUI: null, cards: [], localStream: null,
+  rotated: new Set(JSON.parse(localStorage.getItem('pit:rot') || '[]')),
+  remoteStreams: new Map(), peerStates: new Map(),
+  timers: { hb: null, sig: null, safety: null },
+  lastTilePids: '', lifeBatches: new Map(), leaveArmed: false,
+};
+
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+
+function toast(msg) {
+  const t = $('#toast');
+  if (!t) return;
+  t.textContent = msg;
+  t.classList.remove('is-hidden');
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.classList.add('is-hidden'), 3000);
+}
+
+function icons() { window.lucide?.createIcons(); }
+
+async function boot() {
+  S.id = location.pathname.split('/')[2];
+  if (!/^[a-z0-9]{8}$/.test(S.id)) { location.href = '/'; return; }
+  S.token = getToken(S.id);
+  if (!S.token) { showJoinPanel(); return; }
+  try { await enterRoom(); }
+  catch (e) {
+    if (e instanceof ApiError && (e.status === 401 || e.status === 404)) {
+      clearToken(S.id); showJoinPanel();
+    } else toast(e.message);
+  }
+}
+
+async function showJoinPanel() {
+  $('#jp-join').onclick = () => doJoin('player');
+  $('#jp-spectate').onclick = () => doJoin('spectator');
+  $('#join-panel').classList.remove('is-hidden');
+  $('#room').classList.add('is-hidden');
+  const title = $('#jp-title'), meta = $('#jp-meta');
+  try {
+    const info = await api('GET', `/api/games/${S.id}/info`);
+    title.textContent = info.name;
+    meta.textContent = `${info.format} · ${info.seatsTaken}/${info.seatLimit} seated`;
+    $('#jp-password-field').classList.toggle('is-hidden', !info.hasPassword);
+    $('#jp-spectate').classList.toggle('is-hidden', !info.spectators);
+  } catch (e) {
+    title.textContent = 'Table not found';
+    meta.textContent = '';
+    $('#jp-join').disabled = true;
+    $('#jp-spectate').disabled = true;
+    return;
+  }
+  const m = me();
+  if (m?.name) $('#jp-name').value = m.name;
+  if (new URLSearchParams(location.search).get('spectate') === '1') {
+    $('#jp-spectate').focus();
+  }
+  icons();
+}
+
+async function doJoin(as) {
+  const name = $('#jp-name').value.trim();
+  if (!name) { toast('Enter your name'); return; }
+  const body = { pid: me().pid, name, as };
+  if ($('#jp-password-field').classList.contains('is-hidden') === false && $('#jp-password').value) {
+    body.password = $('#jp-password').value;
+  }
+  try {
+    const res = await api('POST', `/api/games/${S.id}/join`, body);
+    setName(name);
+    setToken(S.id, res.token);
+    S.token = res.token;
+    $('#join-panel').classList.add('is-hidden');
+    await enterRoom();
+  } catch (e) {
+    const msg = e.code === 'bad_password' ? 'Wrong password'
+      : e.code === 'full' ? 'Table is full — you can spectate'
+      : e.code === 'forbidden' ? 'Spectating is disabled'
+      : e.message;
+    $('#jp-error').textContent = msg;
+  }
+}
+
+async function enterRoom() {
+  $('#room').classList.remove('is-hidden');
+  await refreshState();
+  S.cards = await loadCards();
+  if (S.you.role === 'player') await startCamera();
+  const { iceServers } = await api('GET', '/api/ice');
+  S.mesh = new Mesh({
+    selfPid: S.you.pid, iceServers,
+    send: (to, data) => api('POST', `/api/games/${S.id}/signal`, { to, data }, S.token),
+    onTrack: (pid, stream) => {
+      S.remoteStreams.set(pid, stream);
+      const v = document.querySelector(`.tile[data-pid="${pid}"] video`);
+      if (v) { v.srcObject = stream; v.play().catch(() => {}); clearWait(v.closest('.tile')); }
+    },
+    onData: (pid, obj) => handleData(pid, obj),
+    onPeerState: (pid, state) => { S.peerStates.set(pid, state); updateConnStatus(); },
+  });
+  if (S.localStream) S.mesh.setLocalStream(S.localStream);
+  S.cardUI = new CardUI({
+    cards: S.cards, selfPid: S.you.pid,
+    sendData: (pid, o) => S.mesh.sendData(pid, o),
+    getVideo: (pid) => document.querySelector(`.tile[data-pid="${pid}"] video`),
+    isRotated: (pid) => S.rotated.has(pid),
+    onHeroPick: setHero,
+  });
+  S.cardUI.bindSearch();
+  renderTiles();
+  startLoops();
+  setTimeout(() => S.cardUI?.startRecognizer(), 1500);
+  bindControls();
+  icons();
+}
+
+async function startCamera() {
+  const saved = localStorage.getItem('pit:cam');
+  const base = { audio: { echoCancellation: true, noiseSuppression: true } };
+  const tryOpts = (video) => ({ ...base, video });
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia(tryOpts({
+      width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 24 },
+      deviceId: saved ? { exact: saved } : undefined,
+    }));
+  } catch {
+    try { stream = await navigator.mediaDevices.getUserMedia(tryOpts(true)); }
+    catch {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      toast('Camera unavailable — you can still play');
+    }
+  }
+  const vt = stream.getVideoTracks()[0];
+  if (vt) vt.contentHint = 'detail';
+  S.localStream = stream;
+  populateCameras();
+}
+
+async function populateCameras() {
+  const sel = $('#sel-camera');
+  sel.innerHTML = '';
+  try {
+    const devs = await navigator.mediaDevices.enumerateDevices();
+    const vids = devs.filter(d => d.kind === 'videoinput');
+    if (!vids.length) return;
+    const cur = S.localStream?.getVideoTracks()[0]?.getSettings?.().deviceId || localStorage.getItem('pit:cam');
+    for (const d of vids) {
+      const o = document.createElement('option');
+      o.value = d.deviceId;
+      o.textContent = d.label || `Camera ${d.deviceId.slice(0, 4)}`;
+      if (d.deviceId === cur) o.selected = true;
+      sel.appendChild(o);
+    }
+  } catch { /* ignore */ }
+}
+
+function handleData(pid, obj) {
+  if (!obj || typeof obj !== 'object') return;
+  if (obj.t === 'seq' && obj.seq > S.seq) { refreshState(); return; }
+  if (obj.t === 'life') { updateLifeDisplay(obj.pid, obj.life); return; }
+  S.cardUI?.handleData(pid, obj);
+}
+
+async function refreshState() {
+  const st = await api('GET', `/api/games/${S.id}/state`, S.token);
+  S.you = st.you; S.game = st.game; S.seats = st.seats;
+  S.spectators = st.spectators; S.log = st.log; S.seq = st.seq;
+  renderTopbar();
+  renderTiles();
+  renderLog();
+  renderPlayers();
+  updateConnStatus();
+}
+
+function renderTopbar() {
+  $('#table-name').textContent = S.game?.name || '';
+  $('#table-format').textContent = S.game?.format || '';
+  $('#table-lock').classList.toggle('is-hidden', S.game?.visibility !== 'private');
+  const isSpec = S.you?.role === 'spectator';
+  $('#btn-hero').classList.toggle('is-hidden', isSpec);
+}
+
+function renderTiles() {
+  const limit = S.game?.seatLimit || 4;
+  const tiles = $('#tiles');
+  tiles.className = limit <= 2 ? 'tiles-2' : limit <= 4 ? 'tiles-4' : 'tiles-6';
+  const pids = S.seats.map(s => s.pid).join(',');
+  const rebuild = pids !== S.lastTilePids;
+  if (rebuild) { tiles.innerHTML = ''; S.lastTilePids = pids; }
+  for (let i = 0; i < limit; i++) {
+    const seat = S.seats.find(s => s.seat === i);
+    let tile = tiles.children[i];
+    if (!tile || rebuild) {
+      tile = document.createElement('div');
+      tiles.appendChild(tile);
+    }
+    if (seat && tile.dataset.pid === seat.pid && tile.querySelector('video')) updateOccupiedTile(tile, seat);
+    else if (seat) buildOccupiedTile(tile, seat);
+    else buildEmptyTile(tile);
+  }
+  icons();
+}
+
+function buildOccupiedTile(tile, seat) {
+  const self = seat.pid === S.you?.pid;
+  const isSpec = S.you?.role === 'spectator';
+  tile.className = 'tile' + (S.rotated.has(seat.pid) ? ' is-rotated' : '') + (seat.life <= 5 ? ' low-life' : '');
+  tile.dataset.pid = seat.pid;
+  tile.dataset.seat = seat.seat;
+  const stream = self ? S.localStream : S.remoteStreams.get(seat.pid);
+  tile.innerHTML = `
+    <video playsinline autoplay ${self ? 'muted' : ''}></video>
+    <div class="recog-box"></div>
+    ${stream ? '' : `<div class="tile-wait has-text-centered">Connecting…</div>`}
+    <div class="tile-overlay">
+      <div class="tile-top">
+        <span class="pt-chip"><span class="dot ${seat.online ? 'on' : 'off'}"></span> ${escapeHtml(seat.name)}${self ? ' (you)' : ''}</span>
+        ${seat.hero ? `<span class="pt-chip hero-chip">${escapeHtml(seat.hero.name)}</span>` : ''}
+      </div>
+      <div class="tile-life" style="${isSpec ? 'display:none' : ''}">
+        <button class="life-minus">−</button>
+        <span class="life-value">${seat.life}</span>
+        <button class="life-plus">+</button>
+      </div>
+    </div>`;
+  const v = tile.querySelector('video');
+  if (stream) { v.srcObject = stream; v.play().catch(() => {}); }
+  S.cardUI?.attachTile(tile, seat.pid);
+}
+
+/** Update an existing tile in place (keeps the <video> so streams don't blink). */
+function updateOccupiedTile(tile, seat) {
+  const self = seat.pid === S.you?.pid;
+  tile.classList.toggle('is-rotated', S.rotated.has(seat.pid));
+  tile.classList.toggle('low-life', seat.life <= 5);
+  if (!S.lifeBatches.has(seat.pid)) tile.querySelector('.life-value').textContent = seat.life;
+  tile.querySelector('.tile-top').innerHTML =
+    `<span class="pt-chip"><span class="dot ${seat.online ? 'on' : 'off'}"></span> ${escapeHtml(seat.name)}${self ? ' (you)' : ''}</span>`
+    + (seat.hero ? `<span class="pt-chip hero-chip">${escapeHtml(seat.hero.name)}</span>` : '');
+  const v = tile.querySelector('video');
+  const stream = self ? S.localStream : S.remoteStreams.get(seat.pid);
+  if (stream && v.srcObject !== stream) { v.srcObject = stream; v.play().catch(() => {}); }
+  if (stream) clearWait(tile);
+}
+
+function clearWait(tile) {
+  const w = tile && tile.querySelector('.tile-wait');
+  if (w) w.style.display = 'none';
+}
+
+function buildEmptyTile(tile) {
+  tile.className = 'tile is-empty';
+  tile.removeAttribute('data-pid');
+  tile.removeAttribute('data-seat');
+  tile.innerHTML = `<div class="has-text-centered"><p>Waiting for player…</p><button class="button btn-ghost is-small mt-2 invite-btn">Copy invite link</button></div>`;
+}
+
+function updateLifeDisplay(pid, life) {
+  const el = document.querySelector(`.tile[data-pid="${pid}"] .life-value`);
+  if (el) el.textContent = life;
+}
+
+function renderLog() {
+  const log = $('#log');
+  const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
+  log.innerHTML = S.log.map(e => {
+    const time = new Date(e.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const body = e.kind === 'chat' ? `<span class="name">${escapeHtml(e.by)}</span>: ${escapeHtml(e.text)}` : escapeHtml(e.text);
+    return `<div class="entry log-${e.kind}"><span class="pt-muted is-size-7">${time}</span> ${body}</div>`;
+  }).join('');
+  if (nearBottom) log.scrollTop = log.scrollHeight;
+}
+
+function renderPlayers() {
+  const el = $('#players');
+  const players = S.seats.map(s => `<li>${escapeHtml(s.name)} — life ${s.life}${s.hero ? ` · ${escapeHtml(s.hero.name)}` : ''}</li>`).join('');
+  const specs = S.spectators.map(s => `<li>${escapeHtml(s.name)} <span class="pt-muted">watching</span></li>`).join('');
+  el.innerHTML = `<h4 class="is-size-7 pt-muted">Players</h4><ul>${players}</ul>${specs ? `<h4 class="is-size-7 pt-muted mt-2">Spectators</h4><ul>${specs}</ul>` : ''}`;
+}
+
+function updateConnStatus() {
+  const stats = S.mesh?.stats() || [];
+  const el = $('#conn-status');
+  if (!stats.length) { el.textContent = ''; el.className = 'pt-chip'; return; }
+  const connected = stats.filter(s => s.state === 'connected').length;
+  el.textContent = `${connected}/${stats.length} connected`;
+  el.className = 'pt-chip' + (connected === stats.length ? ' is-green' : '');
+}
+
+function startLoops() {
+  stopLoops();
+  S.timers.hb = setTimeout(heartbeat, 300);
+  S.timers.sig = setTimeout(signalPoll, 900);
+  S.timers.safety = setTimeout(safetyRefresh, 15000);
+}
+
+function stopLoops() {
+  clearTimeout(S.timers.hb);
+  clearTimeout(S.timers.sig);
+  clearTimeout(S.timers.safety);
+}
+
+async function heartbeat() {
+  try {
+    const res = await api('POST', `/api/games/${S.id}/heartbeat`, {}, S.token);
+    if (res.seq !== S.seq) await refreshState();
+    const peers = (res.online || []).filter(p => p !== S.you.pid &&
+      (S.seats.some(s => s.pid === p) || S.spectators.some(s => s.pid === p)));
+    S.mesh?.sync(peers);
+  } catch { /* ignore */ }
+  S.timers.hb = setTimeout(heartbeat, 8000);
+}
+
+async function signalPoll() {
+  try {
+    const res = await api('GET', `/api/games/${S.id}/signal`, S.token);
+    for (const m of res.messages || []) S.mesh?.handleSignal(m.from, m.data);
+  } catch { /* ignore */ }
+  const stats = S.mesh?.stats() || [];
+  const notReady = stats.length === 0 || stats.some(s => s.state !== 'connected');
+  S.timers.sig = setTimeout(signalPoll, notReady ? 900 : 3000);
+}
+
+async function safetyRefresh() {
+  try { await refreshState(); } catch { /* ignore */ }
+  S.timers.safety = setTimeout(safetyRefresh, 15000);
+}
+
+function bindControls() {
+  const tiles = $('#tiles');
+  tiles.addEventListener('click', onTileClick);
+  tiles.addEventListener('dblclick', (e) => {
+    const v = e.target.closest('video');
+    if (!v) return;
+    const tile = v.closest('.tile');
+    const pid = tile?.dataset.pid;
+    if (!pid) return;
+    toggleRotate(pid);
+  });
+
+  $('#ctl-mic').onclick = () => {
+    const t = S.localStream?.getAudioTracks()[0];
+    if (t) { t.enabled = !t.enabled; $('#ctl-mic').classList.toggle('is-off', !t.enabled); }
+  };
+  $('#ctl-cam').onclick = () => {
+    const t = S.localStream?.getVideoTracks()[0];
+    if (t) { t.enabled = !t.enabled; $('#ctl-cam').classList.toggle('is-off', !t.enabled); }
+  };
+  $('#sel-camera').onchange = switchCamera;
+  $('#ctl-rotate').onclick = () => toggleRotate(S.you?.pid);
+  $('#btn-invite').onclick = copyInvite;
+  $('#btn-leave').onclick = leaveRoom;
+  $('#btn-hero').onclick = () => S.cardUI?.openHeroPicker();
+
+  $$('.tabs-mini button').forEach(b => b.onclick = () => {
+    $$('.tabs-mini button').forEach(x => x.classList.remove('is-active'));
+    b.classList.add('is-active');
+    $('#log').classList.toggle('is-hidden', b.dataset.tab !== 'log');
+    $('#players').classList.toggle('is-hidden', b.dataset.tab !== 'players');
+  });
+
+  $('#chat-form').onsubmit = sendChat;
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModals(); });
+  $$('[data-close], .modal-background').forEach(el => el.onclick = closeModals);
+  $('#life-save').onclick = saveLife;
+}
+
+function onTileClick(e) {
+  const btn = e.target.closest('.life-minus, .life-plus');
+  if (btn) { handleLifeDelta(btn, e); return; }
+  const val = e.target.closest('.life-value');
+  if (val) { openLifeModal(val.closest('.tile').dataset.pid); return; }
+  const hero = e.target.closest('.hero-chip');
+  if (hero && hero.closest('.tile').dataset.pid === S.you?.pid) { S.cardUI?.openHeroPicker(); return; }
+  const inv = e.target.closest('.invite-btn');
+  if (inv) copyInvite();
+}
+
+function handleLifeDelta(btn, e) {
+  const tile = btn.closest('.tile');
+  const target = tile.dataset.pid;
+  const sign = btn.classList.contains('life-minus') ? -1 : 1;
+  const delta = (e.shiftKey ? 5 : 1) * sign;
+  const cur = parseInt(tile.querySelector('.life-value').textContent, 10);
+  tile.querySelector('.life-value').textContent = cur + delta;
+
+  let batch = S.lifeBatches.get(target);
+  if (!batch) {
+    batch = { acc: 0, timer: null };
+    S.lifeBatches.set(target, batch);
+  }
+  batch.acc += delta;
+  clearTimeout(batch.timer);
+  batch.timer = setTimeout(() => flushLife(target), 350);
+}
+
+async function flushLife(target) {
+  const batch = S.lifeBatches.get(target);
+  if (!batch || !batch.acc) return;
+  const delta = batch.acc;
+  S.lifeBatches.delete(target);
+  try {
+    const res = await api('POST', `/api/games/${S.id}/action`, { type: 'life', target, delta }, S.token);
+    S.seq = res.seq;
+    S.mesh?.broadcast({ t: 'seq', seq: res.seq });
+    S.mesh?.broadcast({ t: 'life', pid: target, life: res.life });
+  } catch (err) { toast(err.message); refreshState(); }
+}
+
+function openLifeModal(pid) {
+  const seat = S.seats.find(s => s.pid === pid);
+  if (!seat) return;
+  $('#life-title').textContent = `Set ${seat.name}'s life`;
+  $('#life-input').value = seat.life;
+  $('#modal-life').dataset.target = pid;
+  $('#modal-life').classList.add('is-active');
+}
+
+async function saveLife() {
+  const target = $('#modal-life').dataset.target;
+  const value = parseInt($('#life-input').value, 10);
+  try {
+    await api('POST', `/api/games/${S.id}/action`, { type: 'life', target, value }, S.token);
+    closeModals();
+    refreshState();
+  } catch (e) { toast(e.message); }
+}
+
+async function setHero(card, setLife) {
+  try {
+    await api('POST', `/api/games/${S.id}/action`, { type: 'hero', card: { id: card.id, name: card.name, img: card.img, life: card.life }, setLife }, S.token);
+    closeModals();
+    refreshState();
+  } catch (e) { toast(e.message); }
+}
+
+async function switchCamera() {
+  const deviceId = $('#sel-camera').value;
+  if (!deviceId) return;
+  try {
+    const audioTrack = S.localStream?.getAudioTracks()[0];
+    const newStream = await navigator.mediaDevices.getUserMedia({
+      video: { deviceId: { exact: deviceId } },
+      ...(audioTrack ? { audio: false } : {}),
+    });
+    if (audioTrack) newStream.addTrack(audioTrack);
+    S.localStream?.getVideoTracks().forEach(t => t.stop());
+    const vt = newStream.getVideoTracks()[0];
+    if (vt) vt.contentHint = 'detail';
+    S.localStream = newStream;
+    localStorage.setItem('pit:cam', deviceId);
+    S.mesh?.setLocalStream(newStream);
+    const v = document.querySelector(`.tile[data-pid="${S.you.pid}"] video`);
+    if (v) { v.srcObject = newStream; v.play().catch(() => {}); }
+  } catch (e) { toast(e.message); }
+}
+
+function toggleRotate(pid) {
+  if (!pid) return;
+  if (S.rotated.has(pid)) S.rotated.delete(pid); else S.rotated.add(pid);
+  localStorage.setItem('pit:rot', JSON.stringify([...S.rotated]));
+  const tile = document.querySelector(`.tile[data-pid="${pid}"]`);
+  if (tile) tile.classList.toggle('is-rotated', S.rotated.has(pid));
+}
+
+function copyInvite() {
+  navigator.clipboard.writeText(location.origin + '/game/' + S.id).then(() => toast('Invite link copied'));
+}
+
+async function leaveRoom() {
+  const btn = $('#btn-leave');
+  if (!S.leaveArmed) {
+    S.leaveArmed = true;
+    btn.textContent = 'Click again to leave';
+    setTimeout(() => { S.leaveArmed = false; btn.innerHTML = '<i data-lucide="log-out"></i> Leave'; icons(); }, 3000);
+    return;
+  }
+  try { await api('POST', `/api/games/${S.id}/action`, { type: 'leave' }, S.token); } catch { /* ignore */ }
+  clearToken(S.id);
+  stopLoops();
+  S.mesh?.close();
+  S.localStream?.getTracks().forEach(t => t.stop());
+  location.href = '/';
+}
+
+async function sendChat(e) {
+  e.preventDefault();
+  const input = $('#chat-input');
+  const text = input.value.trim();
+  if (!text) return;
+  try {
+    await api('POST', `/api/games/${S.id}/action`, { type: 'chat', text }, S.token);
+    input.value = '';
+    refreshState();
+  } catch (err) { toast(err.message); }
+}
+
+function closeModals() {
+  $$('.modal').forEach(m => m.classList.remove('is-active'));
+}
+
+boot();
