@@ -305,6 +305,7 @@ async function main() {
       sleeved,
       top1: top1Correct,
       top5: top5Correct,
+      cornerErr: Math.max(...targetCorners.map(t => Math.min(...res.det.quad.map(q => Math.hypot(q[0] - t[0], q[1] - t[1]))))) / (args.hard ? detW : cw),
       rank: res.results.findIndex(x => cards[x.cardIndex].name === truthName),
       pitchOk,
       pitchMatchOk,
@@ -355,6 +356,7 @@ async function main() {
     p95Ms,
     meanConfCorrect,
     meanConfWrong,
+    cornerErr: Object.fromEntries([['hit', results.filter(r => r.top1)], ['miss', results.filter(r => !r.top1)]].map(([k, rs]) => [k, [0.03, 0.06, 0.1, 9].map(t => rs.filter(r => r.cornerErr < t).length)]))   ,
     inTopK: Object.fromEntries([2, 5, 10, 20, 50].map(k => [k, results.filter(r => r.rank >= 0 && r.rank < k).length / n])),
   };
 
