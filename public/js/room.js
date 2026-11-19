@@ -26,6 +26,29 @@ function toast(msg) {
   t._h = setTimeout(() => t.classList.add('is-hidden'), 3000);
 }
 
+/** Start a <video>; if the browser blocks autoplay with sound, start it muted and unmute on the next tap. */
+function playVideo(v) {
+  if (!v) return;
+  v.play().catch(() => {
+    if (v.muted) return;
+    v.muted = true;
+    v.dataset.autoMuted = '1';
+    v.play().catch(() => {});
+    if (!S.unmuteHint) { S.unmuteHint = true; toast('Tap anywhere to turn on sound'); }
+  });
+}
+
+document.addEventListener('pointerdown', () => {
+  const autoMuted = $$('video[data-auto-muted="1"]');
+  if (!autoMuted.length) return;
+  for (const v of autoMuted) {
+    v.muted = false;
+    delete v.dataset.autoMuted;
+    v.play().catch(() => {});
+  }
+  S.unmuteHint = false;
+}, { capture: true });
+
 function icons() { window.lucide?.createIcons(); }
 
 async function boot() {
@@ -103,7 +126,7 @@ async function enterRoom() {
     onTrack: (pid, stream) => {
       S.remoteStreams.set(pid, stream);
       const v = document.querySelector(`.tile[data-pid="${pid}"] video`);
-      if (v) { v.srcObject = stream; v.play().catch(() => {}); clearWait(v.closest('.tile')); }
+      if (v) { v.srcObject = stream; playVideo(v); clearWait(v.closest('.tile')); }
     },
     onData: (pid, obj) => handleData(pid, obj),
     onPeerState: (pid, state) => { S.peerStates.set(pid, state); updateConnStatus(); },
@@ -152,7 +175,7 @@ async function startCamera() {
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia(tryOpts({
-      width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 24 },
+      width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 24 }, aspectRatio: { ideal: 16 / 9 },
       deviceId: saved ? { exact: saved } : undefined,
     }));
   } catch {
@@ -167,6 +190,29 @@ async function startCamera() {
   if (vt) vt.contentHint = 'detail';
   S.localStream = stream;
   populateCameras();
+}
+
+/** Phones held upright send portrait video: tell the player to turn the phone sideways. */
+function watchOrientation() {
+  const v = document.querySelector(`.tile[data-pid="${S.you?.pid}"] video`);
+  if (!v || v.dataset.orientWatch) return;
+  v.dataset.orientWatch = '1';
+  const check = () => {
+    const tile = v.closest('.tile');
+    if (!tile || !v.videoWidth) return;
+    const portrait = v.videoHeight > v.videoWidth * 1.05;
+    let tip = tile.querySelector('.orient-tip');
+    if (portrait && !tip) {
+      tip = document.createElement('div');
+      tip.className = 'orient-tip';
+      tip.textContent = 'Turn your phone sideways for a landscape view of your mat';
+      tile.appendChild(tip);
+      if (!S.orientToasted) { S.orientToasted = true; toast('Turn your phone sideways so others see your mat in landscape'); }
+    } else if (!portrait && tip) tip.remove();
+  };
+  v.addEventListener('resize', check);
+  v.addEventListener('loadedmetadata', check);
+  check();
 }
 
 async function populateCameras() {
@@ -232,6 +278,7 @@ function renderTiles() {
     else if (seat) buildOccupiedTile(tile, seat);
     else buildEmptyTile(tile);
   }
+  watchOrientation();
   icons();
 }
 
@@ -258,7 +305,7 @@ function buildOccupiedTile(tile, seat) {
       </div>
     </div>`;
   const v = tile.querySelector('video');
-  if (stream) { v.srcObject = stream; v.play().catch(() => {}); }
+  if (stream) { v.srcObject = stream; playVideo(v); }
   S.cardUI?.attachTile(tile, seat.pid);
 }
 
@@ -273,7 +320,7 @@ function updateOccupiedTile(tile, seat) {
     + (seat.hero ? `<span class="pt-chip hero-chip">${escapeHtml(seat.hero.name)}</span>` : '');
   const v = tile.querySelector('video');
   const stream = self ? S.localStream : S.remoteStreams.get(seat.pid);
-  if (stream && v.srcObject !== stream) { v.srcObject = stream; v.play().catch(() => {}); }
+  if (stream && v.srcObject !== stream) { v.srcObject = stream; playVideo(v); }
   if (stream) clearWait(tile);
 }
 
@@ -491,7 +538,7 @@ async function switchCamera() {
     localStorage.setItem('pit:cam', deviceId);
     S.mesh?.setLocalStream(newStream);
     const v = document.querySelector(`.tile[data-pid="${S.you.pid}"] video`);
-    if (v) { v.srcObject = newStream; v.play().catch(() => {}); }
+    if (v) { v.srcObject = newStream; playVideo(v); }
   } catch (e) { toast(e.message); }
 }
 

@@ -878,3 +878,21 @@ select {
   #controls { justify-content: flex-start; }
   #controls .ctrl { width: 100%; border-radius: 12px; }
 }
+
+.tile .orient-tip {
+  position: absolute;
+  left: 50%;
+  bottom: 64px;
+  transform: translateX(-50%);
+  z-index: 5;
+  max-width: 90%;
+  text-align: center;
+  background: rgba(13, 20, 36, .88);
+  border: 1px solid var(--accent2);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+}
