@@ -3,7 +3,7 @@
 // Runs identically in Node 22 and browsers (no DOM, no Buffer, no Node APIs).
 
 export const CARD_W = 224;
-export const CARD_H = 308;
+export const CARD_H = 224; // ONNX export has fixed 224x224 position embeddings; full card is squashed
 export const ART = { x: 0.10, y: 0.15, w: 0.80, h: 0.42 };
 export const ART_SIZE = 224;
 export const MEAN = [0.485, 0.456, 0.406];
