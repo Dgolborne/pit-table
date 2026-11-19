@@ -1,0 +1,235 @@
+// public/js/match.js
+// Isomorphic ES module for card index search and recognition.
+// Runs in Node 22 and browsers (no DOM, no Buffer, no Node APIs).
+
+import { featurize } from './featurize.js';
+import { detectCard, warpCard, orientations } from './detect.js';
+import { hamming64 } from './embed-core.js';
+
+/**
+ * In-memory card index backed by quantized embeddings and hashes.
+ */
+export class CardIndex {
+  /**
+   * @param {object} p
+   * @param {{version: number, model: string, dtype: string, dim: number, n: number, entries: [string, number][]}} p.meta
+   * @param {Int8Array} p.art - Quantized art embeddings (N*D).
+   * @param {Float32Array} p.artScale - Per-row scale for art (N).
+   * @param {Int8Array} p.full - Quantized full-card embeddings (N*D).
+   * @param {Float32Array} p.fullScale - Per-row scale for full (N).
+   * @param {Uint32Array} p.hash - Perceptual hashes (N*2).
+   * @param {Int8Array} p.pitch - Pitch labels (N).
+   */
+  constructor({ meta, art, artScale, full, fullScale, hash, pitch }) {
+    this.meta = meta;
+    this.art = art;
+    this.artScale = artScale;
+    this.full = full;
+    this.fullScale = fullScale;
+    this.hash = hash;
+    this.pitch = pitch;
+    this.n = meta.n;
+    this.dim = meta.dim;
+  }
+
+  /**
+   * Load all index files in parallel.
+   * @param {(name: string) => Promise<ArrayBuffer>} fetchBuffer - Fetches a file by name from the index directory.
+   * @returns {Promise<CardIndex>}
+   */
+  static async load(fetchBuffer) {
+    const [metaBuf, artBuf, artScaleBuf, fullBuf, fullScaleBuf, hashBuf, pitchBuf] =
+      await Promise.all([
+        fetchBuffer('meta.json'),
+        fetchBuffer('art.i8'),
+        fetchBuffer('art.scale.f32'),
+        fetchBuffer('full.i8'),
+        fetchBuffer('full.scale.f32'),
+        fetchBuffer('hash.u32'),
+        fetchBuffer('pitch.i8'),
+      ]);
+
+    const meta = JSON.parse(new TextDecoder().decode(metaBuf));
+    return new CardIndex({
+      meta,
+      art: new Int8Array(artBuf),
+      artScale: new Float32Array(artScaleBuf),
+      full: new Int8Array(fullBuf),
+      fullScale: new Float32Array(fullScaleBuf),
+      hash: new Uint32Array(hashBuf),
+      pitch: new Int8Array(pitchBuf),
+    });
+  }
+
+  /**
+   * Search the index for the best matches to a feature vector.
+   * @param {{art: Float32Array, full: Float32Array, hash: Uint32Array}} feat - Query features.
+   * @param {{k?: number, pool?: number, wArt?: number, wFull?: number, wHash?: number}} [opts]
+   * @returns {Array<{row: number, image: string, cardIndex: number, score: number, cosArt: number, cosFull: number, ham: number}>}
+   */
+  search(feat, opts = {}) {
+    const k = opts.k ?? 5;
+    const pool = opts.pool ?? 40;
+    const wArt = opts.wArt ?? 0.7;
+    const wFull = opts.wFull ?? 0.3;
+    const wHash = opts.wHash ?? 0.2;
+
+    const { art, full, hash } = feat;
+    const D = this.dim;
+    const N = this.n;
+    const artI8 = this.art;
+    const fullI8 = this.full;
+    const scaleArt = this.artScale;
+    const scaleFull = this.fullScale;
+
+    // Bounded min-heap: [score, row]
+    const heap = [];
+    const pushHeap = (score, row) => {
+      heap.push([score, row]);
+      let i = heap.length - 1;
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (heap[i][0] < heap[p][0]) {
+          [heap[i], heap[p]] = [heap[p], heap[i]];
+          i = p;
+        } else break;
+      }
+    };
+    const popHeap = () => {
+      const top = heap[0];
+      const last = heap.pop();
+      if (heap.length > 0) {
+        heap[0] = last;
+        let i = 0;
+        for (;;) {
+          const l = 2 * i + 1;
+          const r = 2 * i + 2;
+          let m = i;
+          if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
+          if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
+          if (m === i) break;
+          [heap[i], heap[m]] = [heap[m], heap[i]];
+          i = m;
+        }
+      }
+      return top;
+    };
+
+    for (let i = 0; i < N; i++) {
+      const base = i * D;
+      let dotArt = 0;
+      let dotFull = 0;
+      for (let d = 0; d < D; d++) {
+        dotArt += artI8[base + d] * art[d];
+        dotFull += fullI8[base + d] * full[d];
+      }
+      const cosArt = scaleArt[i] * dotArt;
+      const cosFull = scaleFull[i] * dotFull;
+      const score = wArt * cosArt + wFull * cosFull;
+
+      if (heap.length < pool) {
+        pushHeap(score, i);
+      } else if (score > heap[0][0]) {
+        popHeap();
+        pushHeap(score, i);
+      }
+    }
+
+    // Compute final scores for pool rows
+    const candidates = [];
+    for (const [base, row] of heap) {
+      const h0 = hash[row * 2];
+      const h1 = hash[row * 2 + 1];
+      const ham = hamming64(feat.hash[0], feat.hash[1], h0, h1);
+      const score = base + wHash * Math.max(0, (32 - ham) / 32);
+
+      // Recompute cosArt/cosFull for output
+      const b = row * D;
+      let dotArt = 0;
+      let dotFull = 0;
+      for (let d = 0; d < D; d++) {
+        dotArt += artI8[b + d] * art[d];
+        dotFull += fullI8[b + d] * full[d];
+      }
+      const cosArt = scaleArt[row] * dotArt;
+      const cosFull = scaleFull[row] * dotFull;
+
+      candidates.push({ row, base, score, cosArt, cosFull, ham });
+    }
+
+    // Sort desc by score
+    candidates.sort((a, b) => b.score - a.score);
+
+    // Deduplicate by cardIndex (keep best)
+    const seen = new Map();
+    const deduped = [];
+    for (const c of candidates) {
+      const ci = this.meta.entries[c.row][1];
+      if (!seen.has(ci)) {
+        seen.set(ci, true);
+        deduped.push(c);
+      }
+    }
+
+    // Return first k
+    return deduped.slice(0, k).map((c) => ({
+      row: c.row,
+      image: this.meta.entries[c.row][0],
+      cardIndex: this.meta.entries[c.row][1],
+      score: c.score,
+      cosArt: c.cosArt,
+      cosFull: c.cosFull,
+      ham: c.ham,
+    }));
+  }
+}
+
+/**
+ * Recognize a card at a given pixel location in an image.
+ * @param {{cv: object, model: {run: Function}, index: CardIndex}} ctx - Context with OpenCV, model runner, and index.
+ * @param {{data: Uint8ClampedArray, width: number, height: number}} img - Source RGBA image.
+ * @param {number} px - X pixel coordinate.
+ * @param {number} py - Y pixel coordinate.
+ * @param {{detect?: object, search?: object, firstOnly?: boolean}} [opts]
+ * @returns {Promise<{results: Array, det: object, rotation: number, pitch: {pitch: number|null, confidence: number}, canon: object, ms: number}>}
+ */
+export async function recognizeAt(ctx, img, px, py, opts = {}) {
+  const t0 = globalThis.performance?.now() ?? Date.now();
+
+  const det = detectCard(ctx.cv, img, px, py, opts.detect);
+  const rots = orientations(det);
+  const tryRots = opts.firstOnly ? [rots[0]] : rots;
+
+  let best = null;
+  for (const rot of tryRots) {
+    const canon = warpCard(ctx.cv, img, det.quad, rot);
+    const feat = await featurize(canon, ctx.model);
+    const results = ctx.index.search(feat, opts.search);
+
+    if (!best || (results[0]?.score ?? -Infinity) > best.topScore) {
+      best = { results, rotation: rot, pitch: feat.pitch, canon, topScore: results[0]?.score ?? -Infinity };
+    }
+  }
+
+  const t1 = globalThis.performance?.now() ?? Date.now();
+  return {
+    results: best.results,
+    det,
+    rotation: best.rotation,
+    pitch: best.pitch,
+    canon: best.canon,
+    ms: t1 - t0,
+  };
+}
+
+/**
+ * Heuristic confidence score in [0,1] based on top result score and margin.
+ * @param {Array<{score: number}>} results - Sorted search results.
+ * @returns {number} Confidence in [0,1].
+ */
+export function confidence(results) {
+  if (!results || results.length === 0) return 0;
+  const top = results[0].score;
+  const margin = top - (results[1]?.score ?? 0);
+  return Math.max(0, Math.min(1, (top - 0.45) * 2)) * Math.min(1, margin * 10 + 0.3);
+}
