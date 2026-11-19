@@ -735,3 +735,7 @@ select {
 #controls { flex-wrap: wrap; min-width: 0; }
 #sel-camera { max-width: 190px; text-overflow: ellipsis; }
 @media (max-width: 900px) { .room { grid-template-columns: minmax(0, 1fr); } }
+
+/* toolbar on one row like Convoke */
+.toolbar .select select { max-width: 165px; text-overflow: ellipsis; }
+.toolbar .button { padding-left: .9em; padding-right: .9em; }
