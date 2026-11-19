@@ -205,8 +205,9 @@ function detectInBox(cv, img, b, detectOpts) {
   return { ...orderAndReturn([[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]], 'ybox', bw * bh) };
 }
 
-/** Outline insets tried per detection: 0 = bare card, 0.045 = typical sleeve border (fraction per side). */
-export const SLEEVE_INSETS = [0, 0.045];
+/** Outline insets tried per detection (fraction per side): 0 = as found, negative = grow out to the black border
+ *  (detector often snaps to the inner frame on dark sleeves), 0.045 = typical sleeve border. */
+export const SLEEVE_INSETS = [0, -0.05, 0.045, -0.09];
 
 export async function recognizeAt(ctx, img, px, py, opts = {}) {
   const t0 = globalThis.performance?.now() ?? Date.now();
