@@ -245,9 +245,8 @@ async def main():
                 for nm in player_names + [spectator_name]:
                     pg = pages[nm]
                     txt = await pg.evaluate(
-                        f'() => {{ const el = document.querySelector('
-                        f'.tile[data-pid="{alice_pid}"] .life-value); '
-                        f'return el ? el.textContent.trim() : null; }}'
+                        "(pid) => { const el = document.querySelector('.tile[data-pid=\"' + pid + '\"] .life-value'); return el ? el.textContent.trim() : null; }",
+                        alice_pid,
                     )
                     if txt != val:
                         return False
@@ -291,9 +290,8 @@ async def main():
                 for nm in player_names + [spectator_name]:
                     pg = pages[nm]
                     txt = await pg.evaluate(
-                        f'() => {{ const el = document.querySelector('
-                        f'.tile[data-pid="{dan_pid}"] .hero-chip); '
-                        f'return el ? el.textContent : null; }}'
+                        "(pid) => { const el = document.querySelector('.tile[data-pid=\"' + pid + '\"] .hero-chip'); return el ? el.textContent : null; }",
+                        dan_pid,
                     )
                     if not txt or "Kano" not in txt:
                         return False
