@@ -869,3 +869,12 @@ select {
   /* Tap targets */
   .pitch-btn { height: 30px; }
 }
+@media (max-width: 768px) {
+  /* Explicit 4:3 tile height: aspect-ratio collapses inside the scrolling grid */
+  #tiles .tile { height: calc((100vw - 16px) * 0.75); flex: none; }
+  /* Only one empty seat (the invite prompt) on phones */
+  #tiles .tile.is-empty ~ .tile.is-empty { display: none; }
+  #tiles .tile.is-empty { height: auto; min-height: 120px; padding: 16px; }
+  #controls { justify-content: flex-start; }
+  #controls .ctrl { width: 100%; border-radius: 12px; }
+}
