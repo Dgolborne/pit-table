@@ -9,7 +9,8 @@ Commander power scale; Flesh and Blood has no equivalent, so Pit Table uses Form
 | Create Game button | ✅ | |
 | Find Match button | ✅ | joins the fullest open, password-free public table matching filters |
 | Filters: game mode / tables (open, in progress) / language | ✅ | Format, Open seats / In progress, Language |
-| Filters: Bracket, Preset | ➖ | MTG brackets n/a; presets n/a without accounts |
+| Filters: Preset | ✅ | save / apply / clear filter presets (per browser) |
+| Filters / create: Bracket | ↔ | MTG Commander power scale; FaB equivalent is Format + Competitive mode |
 | Table cards: 2x2 seats w/ avatar + name, OPEN SEAT, badge, viewers, x/N, title, description, chips, Join / Spectate, elapsed time | ✅ | + lock badge for passworded tables, hero names |
 | Create: Visibility Private / Public | ✅ | private tables hidden from lobby, joinable by link |
 | Create: Name (optional), Format, Description | ✅ | |
@@ -18,7 +19,7 @@ Commander power scale; Flesh and Blood has no equivalent, so Pit Table uses Form
 | Create: Competitive mode | ✅ | stored + ⚔ badge |
 | Create: Password | ✅ | scrypt-hashed, required for players and spectators |
 | Create: Advanced → Use last settings | ✅ | localStorage, password never stored |
-| Create: Advanced → Server | ➖ | single Vercel region |
+| Create: Advanced → Server | ✅ | "Auto (recommended)" (single Vercel region) |
 | Join by link / password prompt / share URL | ✅ | /game/<id> |
 | In game: webcams, card recognition (hover / click), life tracking | ✅ | owner-side full-res recognition, shared life ±1/±5/set |
 | Friends dock, guilds, accounts | ➖ | out of MVP scope |

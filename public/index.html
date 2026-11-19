@@ -49,6 +49,11 @@
         <button id="btn-join-code" class="button btn-ghost"><i data-lucide="link"></i> Join by link</button>
         <div class="is-flex-grow-1"></div>
         <div class="select">
+          <select id="f-preset" title="Saved filter presets">
+            <option value="">Preset</option>
+          </select>
+        </div>
+        <div class="select">
           <select id="f-format">
             <option value="">All Formats</option>
           </select>
@@ -163,6 +168,8 @@
 
           <details class="mt-3"><summary class="pt-muted">Advanced</summary>
             <label class="checkbox mt-2"><input type="checkbox" id="c-use-last" checked> Use last settings</label>
+            <div class="field mt-2"><label class="label is-small">Server</label>
+              <div class="select is-small is-fullwidth"><select id="c-server"><option value="auto">Auto (recommended)</option></select></div></div>
           </details>
           <p id="c-error" class="help is-danger"></p>
         </form>

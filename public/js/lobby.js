@@ -446,6 +446,37 @@ $('#form-create').addEventListener('submit', (e) => {
   submitCreate();
 });
 
+// --- Filter presets (Convoke "Preset"): save / apply / delete combinations of lobby filters ---
+const PRESET_KEY = 'pit:presets';
+function loadPresets() { try { return JSON.parse(localStorage.getItem(PRESET_KEY) || '[]'); } catch { return []; } }
+function renderPresets() {
+  const sel = $('#f-preset');
+  const presets = loadPresets();
+  sel.innerHTML = '<option value="">Preset</option>'
+    + presets.map((p, i) => `<option value="${i}">${escapeHtml(p.name)}</option>`).join('')
+    + '<option value="__save">+ Save current filters…</option>'
+    + (presets.length ? '<option value="__clear">Clear presets</option>' : '');
+}
+$('#f-preset').addEventListener('change', (e) => {
+  const v = e.target.value;
+  const presets = loadPresets();
+  if (v === '__save') {
+    const name = [$('#f-format').value, $('#f-status').value, $('#f-language').value].filter(Boolean).join(' · ') || 'All tables';
+    presets.push({ name, format: $('#f-format').value, status: $('#f-status').value, language: $('#f-language').value });
+    try { localStorage.setItem(PRESET_KEY, JSON.stringify(presets.slice(-10))); } catch {}
+    showToast(`Saved preset “${name}”`);
+  } else if (v === '__clear') {
+    try { localStorage.removeItem(PRESET_KEY); } catch {}
+  } else if (v !== '') {
+    const p = presets[Number(v)];
+    if (p) { $('#f-format').value = p.format; $('#f-status').value = p.status; $('#f-language').value = p.language; }
+    clearTimeout(pollTimer);
+    refresh().then(schedulePoll);
+  }
+  renderPresets();
+});
+renderPresets();
+
 // --- Use last settings (Convoke "Advanced") ---
 const LAST_KEY = 'pit:lastCreate';
 function saveLastSettings(body) {
