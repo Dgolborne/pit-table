@@ -88,7 +88,19 @@ async function pump() {
   busy = false;
 }
 
+async function handleScan(msg) {
+  try {
+    const { scanRect } = await import('/js/match.js');
+    const { width, height } = msg.image;
+    const r = await scanRect({ cv, model, index }, { data: new Uint8ClampedArray(msg.image.data), width, height }, msg.rect, msg.opts || {});
+    post({ type: 'scanResult', id: msg.id, cards: r.cards, ms: r.ms });
+  } catch (err) {
+    post({ type: 'scanResult', id: msg.id, error: errMsg(err) });
+  }
+}
+
 async function handleRecognize(msg) {
+  if (msg.type === 'scan') return handleScan(msg);
   if (!ready) {
     post({ type: 'result', id: msg.id, error: 'not_ready' });
     return;
@@ -138,6 +150,9 @@ self.onmessage = async (e) => {
           post({ type: 'progress', stage: 'init', pct: 0, text: 'Initializing' });
         }
       }
+    } else if (msg.type === 'scan') {
+      if (!ready) post({ type: 'scanResult', id: msg.id, error: 'not_ready' });
+      else enqueueRecognize(msg);
     } else if (msg.type === 'recognize') {
       if (!ready) post({ type: 'result', id: msg.id, error: 'not_ready' });
       else enqueueRecognize(msg);

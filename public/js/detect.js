@@ -167,6 +167,210 @@ export function detectCard(cv, img, px, py, opts = {}) {
   return orderAndReturn(quad, 'box', cardW * cardH);
 }
 
+/**
+ * Find ALL card-shaped quads inside a region.
+ * @param {object} cv - Initialized OpenCV.js instance.
+ * @param {{data: Uint8ClampedArray, width: number, height: number}} img
+ * @param {{x0: number, y0: number, x1: number, y1: number}} rect - Region in pixels.
+ * @param {{pad?: number, cardW?: number, max?: number}} [opts]
+ * @returns {Array<{quad: number[][], method: 'quad', landscape: boolean, area: number}>}
+ */
+export function detectCardsInRect(cv, img, rect, opts = {}) {
+  const w = img.width;
+  const h = img.height;
+
+  // Clamp rect to image bounds
+  let rx0 = Math.max(0, Math.floor(rect.x0));
+  let ry0 = Math.max(0, Math.floor(rect.y0));
+  let rx1 = Math.min(w, Math.ceil(rect.x1));
+  let ry1 = Math.min(h, Math.ceil(rect.y1));
+
+  // Pad by opts.pad (default 0.03 * min(w,h)) on each side
+  const pad = opts.pad != null ? opts.pad : 0.03 * Math.min(w, h);
+  rx0 = Math.max(0, Math.floor(rx0 - pad));
+  ry0 = Math.max(0, Math.floor(ry0 - pad));
+  rx1 = Math.min(w, Math.ceil(rx1 + pad));
+  ry1 = Math.min(h, Math.ceil(ry1 + pad));
+
+  const rw = rx1 - rx0;
+  const rh = ry1 - ry0;
+  if (rw <= 0 || rh <= 0) return [];
+
+  // Build ROI Mat
+  const roiMat = new cv.Mat(rh, rw, cv.CV_8UC4);
+  try {
+    // Crop RGBA data
+    const cropped = new Uint8ClampedArray(rw * rh * 4);
+    for (let y = 0; y < rh; y++) {
+      const srcRow = (ry0 + y) * w + rx0;
+      const dstRow = y * rw;
+      for (let x = 0; x < rw; x++) {
+        const si = (srcRow + x) * 4;
+        const di = (dstRow + x) * 4;
+        cropped[di] = img.data[si];
+        cropped[di + 1] = img.data[si + 1];
+        cropped[di + 2] = img.data[si + 2];
+        cropped[di + 3] = img.data[si + 3];
+      }
+    }
+    roiMat.data.set(cropped);
+
+    const gray = new cv.Mat();
+    const blurred = new cv.Mat();
+    const edges = new cv.Mat();
+    const dilated = new cv.Mat();
+    const kernel = cv.Mat.ones(3, 3, cv.CV_8U);
+    const contours = new cv.MatVector();
+    const hierarchy = new cv.Mat();
+
+    try {
+      cv.cvtColor(roiMat, gray, cv.COLOR_RGBA2GRAY);
+      cv.GaussianBlur(gray, blurred, new cv.Size(5, 5), 0, 0, cv.BORDER_DEFAULT);
+      cv.Canny(blurred, edges, 40, 120, 3);
+      cv.dilate(edges, dilated, kernel);
+      cv.findContours(dilated, contours, hierarchy, cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE);
+
+      const roiArea = rw * rh;
+      const candidates = []; // { area, corners: [[x,y]x4] in ROI coords }
+
+      for (let i = 0; i < contours.size(); i++) {
+        const c = contours.get(i);
+        try {
+          const area = cv.contourArea(c);
+          if (area <= 0) continue;
+
+          const peri = cv.arcLength(c, true);
+          const approx = new cv.Mat();
+          try {
+            cv.approxPolyDP(c, approx, 0.02 * peri, true);
+            let quadPts = null;
+
+            if (approx.rows === 4 && cv.isContourConvex(approx)) {
+              quadPts = [];
+              for (let j = 0; j < 4; j++) {
+                const p = approx.data32S ? [approx.data32S[j * 2], approx.data32S[j * 2 + 1]] : [approx.data8S[j * 2], approx.data8S[j * 2 + 1]];
+                quadPts.push([p[0], p[1]]);
+              }
+            } else {
+              const rect = cv.minAreaRect(c);
+              const rectArea = rect.size.width * rect.size.height;
+              if (rectArea > 0 && area / rectArea > 0.85) {
+                quadPts = rotatedRectCorners(rect);
+              }
+            }
+
+            if (!quadPts) continue;
+
+            // Check side ratio
+            const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+            const sides = [d(quadPts[0], quadPts[1]), d(quadPts[1], quadPts[2]), d(quadPts[2], quadPts[3]), d(quadPts[3], quadPts[0])];
+            const shortSide = Math.min(...sides);
+            const longSide = Math.max(...sides);
+            if (longSide === 0) continue;
+            const ratio = shortSide / longSide;
+            if (ratio < 0.55 || ratio > 0.88) continue;
+
+            // Size filter
+            if (opts.cardW != null) {
+              if (shortSide < 0.6 * opts.cardW || shortSide > 1.5 * opts.cardW) continue;
+            } else {
+              if (area < 0.004 * roiArea || area > 0.6 * roiArea) continue;
+            }
+
+            candidates.push({ area, corners: quadPts });
+          } finally {
+            approx.delete();
+          }
+        } finally {
+          c.delete();
+        }
+      }
+
+      // Non-max suppression: sort by area DESC, keep if center not inside any kept quad and no kept quad's center is inside it
+      candidates.sort((a, b) => b.area - a.area);
+      const kept = [];
+
+      for (const cand of candidates) {
+        const cx = (cand.corners[0][0] + cand.corners[1][0] + cand.corners[2][0] + cand.corners[3][0]) / 4;
+        const cy = (cand.corners[0][1] + cand.corners[1][1] + cand.corners[2][1] + cand.corners[3][1]) / 4;
+
+        let dominated = false;
+        for (const k of kept) {
+          const kcx = (k.corners[0][0] + k.corners[1][0] + k.corners[2][0] + k.corners[3][0]) / 4;
+          const kcy = (k.corners[0][1] + k.corners[1][1] + k.corners[2][1] + k.corners[3][1]) / 4;
+
+          // Check if cand center is inside kept quad
+          const flatK = [];
+          for (const p of k.corners) {
+            flatK.push(Math.round(p[0]), Math.round(p[1]));
+          }
+          const kMat = cv.matFromArray(4, 1, cv.CV_32SC2, flatK);
+          let inside = false;
+          try {
+            const dist = cv.pointPolygonTest(kMat, new cv.Point(cx, cy), false);
+            if (dist >= 0) inside = true;
+          } finally {
+            kMat.delete();
+          }
+
+          // Check if kept center is inside cand quad
+          const flatC = [];
+          for (const p of cand.corners) {
+            flatC.push(Math.round(p[0]), Math.round(p[1]));
+          }
+          const cMat = cv.matFromArray(4, 1, cv.CV_32SC2, flatC);
+          let insideRev = false;
+          try {
+            const dist = cv.pointPolygonTest(cMat, new cv.Point(kcx, kcy), false);
+            if (dist >= 0) insideRev = true;
+          } finally {
+            cMat.delete();
+          }
+
+          if (inside || insideRev) {
+            dominated = true;
+            break;
+          }
+        }
+
+        if (!dominated) {
+          kept.push(cand);
+        }
+      }
+
+      // Convert to full-image coords, order each, sort left-to-right by center x, cap at opts.max
+      const maxCount = opts.max != null ? opts.max : 8;
+      const results = [];
+      for (const cand of kept) {
+        const quad = cand.corners.map(([x, y]) => [x + rx0, y + ry0]);
+        const ordered = orderAndReturn(quad, 'quad', cand.area);
+        const cx = (ordered.quad[0][0] + ordered.quad[1][0] + ordered.quad[2][0] + ordered.quad[3][0]) / 4;
+        results.push({ ...ordered, _cx: cx });
+      }
+
+      results.sort((a, b) => a._cx - b._cx);
+
+      const final = [];
+      for (let i = 0; i < Math.min(maxCount, results.length); i++) {
+        const r = results[i];
+        final.push({ quad: r.quad, method: 'quad', landscape: r.landscape, area: r.area });
+      }
+
+      return final;
+    } finally {
+      contours.delete();
+      hierarchy.delete();
+      kernel.delete();
+      dilated.delete();
+      edges.delete();
+      blurred.delete();
+      gray.delete();
+    }
+  } finally {
+    roiMat.delete();
+  }
+}
+
 function orderAndReturn(corners, method, area) {
   // Sort: TL, TR, BR, BL
   const sorted = [...corners].sort((a, b) => a[1] - b[1]);

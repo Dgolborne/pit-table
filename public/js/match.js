@@ -3,7 +3,7 @@
 // Runs in Node 22 and browsers (no DOM, no Buffer, no Node APIs).
 
 import { featurize } from './featurize.js';
-import { detectCard, warpCard, orientations } from './detect.js';
+import { detectCard, warpCard, orientations, detectCardsInRect } from './detect.js';
 import { hamming64 } from './embed-core.js';
 
 /**
@@ -233,4 +233,47 @@ export function confidence(results) {
   const top = results[0].score;
   const margin = top - (results[1]?.score ?? 0);
   return Math.max(0, Math.min(1, (top - 0.45) * 2)) * Math.min(1, margin * 10 + 0.3);
+}
+
+/**
+ * Scan a rectangular region of an image for cards and recognize them.
+ * @param {{cv: object, model: {run: Function}, index: CardIndex}} ctx - Context with OpenCV, model runner, and index.
+ * @param {{data: Uint8ClampedArray, width: number, height: number}} img - Source RGBA image.
+ * @param {{x0: number, y0: number, x1: number, y1: number}} rect - Pixel coordinates of the scan region.
+ * @param {{cardW?: number, max?: number, minConf?: number, search?: object}} [opts]
+ * @returns {Promise<{cards: Array, ms: number}>}
+ */
+export async function scanRect(ctx, img, rect, opts = {}) {
+  const t0 = globalThis.performance?.now() ?? Date.now();
+
+  const dets = detectCardsInRect(ctx.cv, img, rect, { cardW: opts.cardW, max: opts.max });
+  const cards = [];
+
+  for (const det of dets) {
+    let best = null;
+    for (const rot of orientations(det)) {
+      const canon = warpCard(ctx.cv, img, det.quad, rot);
+      const feat = await featurize(canon, ctx.model);
+      const results = ctx.index.search(feat, opts.search);
+
+      if (!best || (results[0]?.score ?? -Infinity) > best.topScore) {
+        best = { results, pitch: feat.pitch, topScore: results[0]?.score ?? -Infinity };
+      }
+    }
+
+    const conf = confidence(best.results);
+    if (conf < (opts.minConf ?? 0.2)) continue;
+
+    cards.push({
+      cardIndex: best.results[0].cardIndex,
+      image: best.results[0].image,
+      score: best.results[0].score,
+      conf,
+      pitch: best.pitch,
+      quad: det.quad.map(([x, y]) => [x / img.width, y / img.height]),
+    });
+  }
+
+  const t1 = globalThis.performance?.now() ?? Date.now();
+  return { cards, ms: t1 - t0 };
 }

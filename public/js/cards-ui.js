@@ -44,7 +44,7 @@ export class CardUI {
       } else if (m.type === 'error') {
         if (status) status.textContent = 'Card recognition: error';
         console.error('Recognizer error', m);
-      } else if (m.type === 'result') {
+      } else if (m.type === 'result' || m.type === 'scanResult') {
         const job = this.pendingJobs.get(m.id);
         if (job) { clearTimeout(job.timer); this.pendingJobs.delete(m.id); job.resolve(m.error ? { error: m.error } : m); }
       }
@@ -70,6 +70,30 @@ export class CardUI {
       this.pendingJobs.set(id, { resolve, timer });
       const buf = imageData.data.buffer;
       this.worker.postMessage({ type: 'recognize', id, image: { data: buf, width: w, height: h }, x: nx * w, y: ny * h, opts }, [buf]);
+    });
+  }
+
+  /**
+   * Find and recognize every card inside a normalized rect of a video frame.
+   * @returns {Promise<{cards: Array, ms: number}|null>}
+   */
+  _scanFrame(source, rectNorm, opts) {
+    return new Promise((resolve) => {
+      if (!this.recogReady || !source || source.videoWidth === 0) { resolve(null); return; }
+      const w = source.videoWidth, h = source.videoHeight;
+      const canvas = new OffscreenCanvas(w, h);
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(source, 0, 0, w, h);
+      let imageData;
+      try { imageData = ctx.getImageData(0, 0, w, h); } catch { resolve(null); return; }
+      const id = 's' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+      const timer = setTimeout(() => { this.pendingJobs.delete(id); resolve(null); }, 30000);
+      this.pendingJobs.set(id, { resolve, timer });
+      const rect = { x0: rectNorm.x0 * w, y0: rectNorm.y0 * h, x1: rectNorm.x1 * w, y1: rectNorm.y1 * h };
+      const opt = { ...(opts || {}) };
+      if (opt.cardWNorm) { opt.cardW = opt.cardWNorm * w; delete opt.cardWNorm; }
+      const buf = imageData.data.buffer;
+      this.worker.postMessage({ type: 'scan', id, image: { data: buf, width: w, height: h }, rect, opts: opt }, [buf]);
     });
   }
 
