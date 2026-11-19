@@ -12,6 +12,7 @@ Commander power scale; Flesh and Blood has no equivalent, so Pit Table uses Form
 | Filters: Preset | ✅ | save / apply / clear filter presets (per browser) |
 | Filters / create: Bracket | ↔ | MTG Commander power scale; FaB equivalent is Format + Competitive mode |
 | Table cards: 2x2 seats w/ avatar + name, OPEN SEAT, badge, viewers, x/N, title, description, chips, Join / Spectate, elapsed time | ✅ | + lock badge for passworded tables, hero names |
+| Seat tiles show each player's commander art (in-progress tables) | ✅ | hero card art fills the seat |
 | Create: Visibility Private / Public | ✅ | private tables hidden from lobby, joinable by link |
 | Create: Name (optional), Format, Description | ✅ | |
 | Create: Seat limit, Language | ✅ | 2–6 seats |
@@ -25,3 +26,6 @@ Commander power scale; Flesh and Blood has no equivalent, so Pit Table uses Form
 | Friends dock, guilds, accounts | ➖ | out of MVP scope |
 
 Card database: `@flesh-and-blood/cards` (Fabrary) — 5,341 cards / 17,702 printings, images from content.fabrary.net; all printings indexed for recognition.
+
+## Side-by-side check (2026-11-19)
+Convoke lobby captured live in the user's browser and compared with https://pit-table.vercel.app at the same viewport: same hero/stats/toolbar order (Create Game, Find Match, Preset, mode, tables, (brackets), language), same 4-column table cards with seat grid, corner badge, viewers/x-N/elapsed row, title, chips and Join/Spectate. Found + fixed during the check: toolbar wrapping, badge covering a seat, missing seat art.
