@@ -1,5 +1,5 @@
 // public/js/lobby.js
-import { api, ApiError, me, setName, setToken, FORMATS, LANGUAGES, escapeHtml, timeAgo } from './api.js';
+import { api, ApiError, me, setName, setToken, FORMATS, LANGUAGES, escapeHtml, timeAgo, cardImg } from './api.js';
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -158,8 +158,11 @@ function renderGameCard(game) {
       const name = seat.name || 'Player';
       const initial = escapeHtml(name.charAt(0).toUpperCase());
       const heroName = seat.hero ? `<small class="pt-muted">${escapeHtml(seat.hero.name)}</small>` : '';
+      // Like Convoke's commander art: a seated player's hero art fills their seat tile.
+      const art = seat.hero && /^[A-Za-z0-9_-]+$/.test(seat.hero.img || '')
+        ? ` has-art" style="background-image:linear-gradient(180deg,rgba(7,11,20,.15),rgba(7,11,20,.85)),url('${cardImg(seat.hero.img)}')` : '';
       seatsHtml += `
-        <div class="seat">
+        <div class="seat${art}">
           <span class="avatar">${initial}</span>
           <span class="name">${escapeHtml(name)}</span>
           ${heroName}
