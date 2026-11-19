@@ -306,7 +306,7 @@ async function main() {
     });
 
     if (!top1Correct) {
-      failures.push({ s, image, px: Math.round(px), py: Math.round(py), rot: res.rotation, angle: Math.round(angle), truthName, predName: cards[res.results[0].cardIndex].name, score: res.results[0].score, method: res.det.method, sceneData: degradedData });
+      failures.push({ canon: res.canon, s, image, px: Math.round(px), py: Math.round(py), rot: res.rotation, angle: Math.round(angle), truthName, predName: cards[res.results[0].cardIndex].name, score: res.results[0].score, method: res.det.method, sceneData: degradedData });
     }
   }
 
@@ -365,6 +365,8 @@ async function main() {
         .jpeg({ quality: 90 })
         .toBuffer();
       await (await import('node:fs/promises')).writeFile(path.join(failsDir, `fail_${f.s}.jpg`), jpgBuf);
+      const cj = await sharp(Buffer.from(f.canon.data), { raw: { width: f.canon.width, height: f.canon.height, channels: 4 } }).jpeg({ quality: 90 }).toBuffer();
+      await (await import('node:fs/promises')).writeFile(path.join(failsDir, `canon_${f.s}.jpg`), cj);
     }
   }
 }
