@@ -177,7 +177,7 @@ function renderGameCard(game) {
   const lockBadge = hasPassword ? `<span class="lock-badge"><i data-lucide="lock"></i></span>` : '';
 
   // Card badge (format)
-  const cardBadge = game.format ? `<span class="card-badge">${escapeHtml(game.format)}</span>` : '';
+  const cardBadge = game.format ? `<span class="card-badge">${game.competitive ? '⚔ ' : ''}${escapeHtml(game.format)}</span>` : '';
 
   // Card meta
   let metaHtml = `
@@ -361,6 +361,7 @@ $('#btn-create').addEventListener('click', async () => {
   }
   $('#c-player-name').value = me().name || '';
   $('#c-error').textContent = '';
+  applyLastSettings();
   openModal('modal-create');
 });
 
@@ -411,6 +412,7 @@ async function submitCreate() {
       seatLimit: Number($('#c-seats').value),
       spectators: $('#c-spectators').checked,
       spectatorChat: $('#c-spectator-chat').checked,
+      competitive: $('#c-competitive').checked,
       pid: me().pid,
       playerName,
     };
@@ -418,6 +420,7 @@ async function submitCreate() {
       body.password = password;
     }
 
+    saveLastSettings(body);
     const res = await api('POST', '/api/games', body);
     setName(playerName);
     setToken(res.id, res.token);
@@ -441,6 +444,44 @@ $('#c-submit').addEventListener('click', (e) => {
 $('#form-create').addEventListener('submit', (e) => {
   e.preventDefault();
   submitCreate();
+});
+
+// --- Use last settings (Convoke "Advanced") ---
+const LAST_KEY = 'pit:lastCreate';
+function saveLastSettings(body) {
+  try {
+    const { password, pid, playerName, ...rest } = body; // never store the password
+    localStorage.setItem(LAST_KEY, JSON.stringify(rest));
+  } catch {}
+}
+function applyLastSettings() {
+  let last = null;
+  try { last = JSON.parse(localStorage.getItem(LAST_KEY) || 'null'); } catch {}
+  if (!last || !$('#c-use-last').checked) return;
+  if (last.name) $('#c-name').value = last.name;
+  if (last.desc) $('#c-desc').value = last.desc;
+  if (last.format) $('#c-format').value = last.format;
+  if (last.language) $('#c-language').value = last.language;
+  if (last.seatLimit) $('#c-seats').value = String(last.seatLimit);
+  $('#c-spectators').checked = last.spectators !== false;
+  $('#c-spectator-chat').checked = last.spectatorChat !== false;
+  $('#c-competitive').checked = !!last.competitive;
+  if (last.visibility) $$('[data-vis]').forEach((b) => b.classList.toggle('is-active', b.dataset.vis === last.visibility));
+  if (last.visibility) createVisibility = last.visibility;
+}
+
+// --- Find Match: join the fullest open public table matching current filters (no password) ---
+$('#btn-find-match').addEventListener('click', async () => {
+  try {
+    const data = await api('GET', buildQuery());
+    const open = (data.games || [])
+      .filter((g) => !g.hasPassword && g.seats.length < g.seatLimit)
+      .sort((a, b) => (b.seats.length / b.seatLimit) - (a.seats.length / a.seatLimit));
+    if (!open.length) { showToast('No open tables match — create one!'); return; }
+    await joinGame(open[0].id, 'player', false, open[0].name);
+  } catch (err) {
+    showToast(err.message || 'Find Match failed');
+  }
 });
 
 // --- Join by code ---

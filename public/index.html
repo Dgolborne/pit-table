@@ -45,6 +45,7 @@
 
       <div class="toolbar pt-panel p-3 my-5">
         <button id="btn-create" class="button btn-grad"><i data-lucide="plus"></i> Create Game</button>
+        <button id="btn-find-match" class="button btn-ghost"><i data-lucide="search"></i> Find Match</button>
         <button id="btn-join-code" class="button btn-ghost"><i data-lucide="link"></i> Join by link</button>
         <div class="is-flex-grow-1"></div>
         <div class="select">
@@ -144,6 +145,9 @@
             <span>Allow spectator chat</span><label class="toggle"><input type="checkbox" id="c-spectator-chat" checked><span class="knob"></span></label>
           </div>
           <div class="switch-row">
+            <span title="Players commit to playing it out — no casual take-backs">Competitive mode</span><label class="toggle"><input type="checkbox" id="c-competitive"><span class="knob"></span></label>
+          </div>
+          <div class="switch-row">
             <span>Password</span><label class="toggle"><input type="checkbox" id="c-has-password"><span class="knob"></span></label>
           </div>
 
@@ -157,6 +161,9 @@
             <input id="c-player-name" class="input" type="text" maxlength="24" required>
           </div>
 
+          <details class="mt-3"><summary class="pt-muted">Advanced</summary>
+            <label class="checkbox mt-2"><input type="checkbox" id="c-use-last" checked> Use last settings</label>
+          </details>
           <p id="c-error" class="help is-danger"></p>
         </form>
       </section>
