@@ -128,7 +128,11 @@ async def main():
 
     async with async_playwright() as pw:
         try:
-            bA, pA, errsA = await launch_player(pidA, "Alice", tokenA, alice_entry["y4m"])
+            # ALICE_PORTRAIT=1: Alice's camera sends the same scene turned 90° counter-clockwise (phone on a stand);
+            # auto-rotation must turn it back to landscape so the manifest coordinates still hold.
+            portrait = os.environ.get("ALICE_PORTRAIT") == "1"
+            alice_y4m = alice_entry["y4m"].replace(".y4m", "_portrait.y4m") if portrait else alice_entry["y4m"]
+            bA, pA, errsA = await launch_player(pidA, "Alice", tokenA, alice_y4m)
             bB, pB, errsB = await launch_player(pidB, "Bob", tokenB, bob_entry["y4m"])
 
             async def ready_pred(page):
@@ -272,11 +276,14 @@ async def main():
                         pin_got = final
 
             hover_hits = sum(1 for r in hover_results if r["hit"])
-            passed = (hover_hits >= len(hover_results) - 1) and pin_hit
+            alice_dims = await pB.locator(f'.tile[data-pid="{pidA}"] video').evaluate("v => [v.videoWidth, v.videoHeight]")
+            landscape = alice_dims[0] > alice_dims[1]
+            passed = (hover_hits >= len(hover_results) - 1) and pin_hit and landscape
 
             result = {
                 "pass": bool(passed),
                 "connectSeconds": round(connect_seconds, 3),
+                "alicePortraitCam": portrait, "aliceSeenAs": alice_dims,
                 "hover": hover_results,
                 "pin": {"expected": pin_expected, "got": pin_got, "hit": bool(pin_hit)},
                 "errors": {

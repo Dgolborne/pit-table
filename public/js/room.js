@@ -1,4 +1,5 @@
 import { initMobileNav } from './mobile-nav.js';
+import { createOrientedStream, autoRotation } from './cam-orient.js';
 import { api, ApiError, me, setName, getToken, setToken, clearToken, loadCards, escapeHtml } from './api.js';
 import { Mesh } from './rtc.js';
 import { CardUI } from './cards-ui.js';
@@ -188,8 +189,42 @@ async function startCamera() {
   }
   const vt = stream?.getVideoTracks()[0];
   if (vt) vt.contentHint = 'detail';
-  S.localStream = stream;
+  S.rawStream = stream;
+  applyOrientation(initialRotation(vt));
   populateCameras();
+}
+
+/** Saved camera rotation for this device, else 90 when the camera sends portrait video. */
+function initialRotation(track) {
+  const saved = localStorage.getItem('pit:camrot');
+  if (saved !== null && [0, 90, 180, 270].includes(Number(saved))) return Number(saved);
+  return autoRotation(track);
+}
+
+/** Send the raw camera rotated clockwise by rot degrees (0 sends it as is) to every peer and the self tile. */
+function applyOrientation(rot) {
+  const prev = S.camOrient;
+  const wasOn = S.localStream?.getVideoTracks()[0]?.enabled ?? true;
+  S.camOrient = (S.rawStream && rot) ? createOrientedStream(S.rawStream, rot) : null;
+  S.localStream = S.camOrient ? S.camOrient.stream : S.rawStream;
+  S.camRot = S.camOrient ? rot : 0;
+  const vt = S.localStream?.getVideoTracks()[0];
+  if (vt) vt.enabled = wasOn;
+  S.mesh?.setLocalStream(S.localStream);
+  const v = document.querySelector(`.tile[data-pid="${S.you?.pid}"] video`);
+  if (v && S.localStream && v.srcObject !== S.localStream) { v.srcObject = S.localStream; playVideo(v); }
+  prev?.stop();
+  const btn = document.getElementById('ctl-rotate');
+  if (btn) btn.title = `Rotate my camera (now ${S.camRot}°) — everyone sees it`;
+}
+
+/** Rotate my own camera a further 90° clockwise and remember it on this device. */
+function cycleCamRotation() {
+  if (!S.rawStream?.getVideoTracks().length) { toast('No camera to rotate'); return; }
+  const next = ((S.camRot || 0) + 90) % 360;
+  localStorage.setItem('pit:camrot', String(next));
+  applyOrientation(next);
+  toast(`Camera rotated to ${next}°`);
 }
 
 /** Phones held upright send portrait video: tell the player to turn the phone sideways. */
@@ -205,9 +240,10 @@ function watchOrientation() {
     if (portrait && !tip) {
       tip = document.createElement('div');
       tip.className = 'orient-tip';
-      tip.textContent = 'Turn your phone sideways for a landscape view of your mat';
+      tip.textContent = 'Your video is portrait — tap here to rotate it to landscape';
+      tip.onclick = cycleCamRotation;
       tile.appendChild(tip);
-      if (!S.orientToasted) { S.orientToasted = true; toast('Turn your phone sideways so others see your mat in landscape'); }
+      if (!S.orientToasted) { S.orientToasted = true; toast('Video is portrait — tap ⟳ to rotate your camera'); }
     } else if (!portrait && tip) tip.remove();
   };
   v.addEventListener('resize', check);
@@ -434,7 +470,7 @@ function bindControls() {
     if (t) { t.enabled = !t.enabled; $('#ctl-cam').classList.toggle('is-off', !t.enabled); }
   };
   $('#sel-camera').onchange = switchCamera;
-  $('#ctl-rotate').onclick = () => toggleRotate(S.you?.pid);
+  $('#ctl-rotate').onclick = cycleCamRotation;
   $('#btn-invite').onclick = copyInvite;
   $('#btn-leave').onclick = leaveRoom;
   $('#btn-hero').onclick = () => S.cardUI?.openHeroPicker();
@@ -531,14 +567,12 @@ async function switchCamera() {
       ...(audioTrack ? { audio: false } : {}),
     });
     if (audioTrack) newStream.addTrack(audioTrack);
-    S.localStream?.getVideoTracks().forEach(t => t.stop());
+    S.rawStream?.getVideoTracks().forEach(t => t.stop());
     const vt = newStream.getVideoTracks()[0];
     if (vt) vt.contentHint = 'detail';
-    S.localStream = newStream;
+    S.rawStream = newStream;
     localStorage.setItem('pit:cam', deviceId);
-    S.mesh?.setLocalStream(newStream);
-    const v = document.querySelector(`.tile[data-pid="${S.you.pid}"] video`);
-    if (v) { v.srcObject = newStream; playVideo(v); }
+    applyOrientation(initialRotation(vt));
   } catch (e) { toast(e.message); }
 }
 
@@ -566,7 +600,8 @@ async function leaveRoom() {
   clearToken(S.id);
   stopLoops();
   S.mesh?.close();
-  S.localStream?.getTracks().forEach(t => t.stop());
+  S.camOrient?.stop();
+  S.rawStream?.getTracks().forEach(t => t.stop());
   location.href = '/';
 }
 
