@@ -61,12 +61,17 @@ export function detectCard(cv, img, px, py, opts = {}) {
     try {
       cv.cvtColor(roiMat, gray, cv.COLOR_RGBA2GRAY);
       // Dim / uneven light: stretch contrast first, then pick Canny thresholds from the median.
-      cv.equalizeHist(gray, gray);
+      if (!opts._thr) cv.equalizeHist(gray, gray);
       cv.GaussianBlur(gray, blurred, new cv.Size(5, 5), 0, 0, cv.BORDER_DEFAULT);
       const med = medianGray(blurred.data);
       const lowT = Math.max(20, 0.5 * med), highT = Math.max(60, Math.min(220, 1.2 * med));
-      cv.Canny(blurred, edges, opts._retry ? lowT * 0.5 : lowT, opts._retry ? highT * 0.5 : highT, 3);
-      cv.dilate(edges, dilated, kernel);
+      if (opts._thr) {
+        // Pass 3: local dark threshold (no dilation) closes card borders that Canny leaves merged with mat art.
+        cv.adaptiveThreshold(gray, dilated, 255, cv.ADAPTIVE_THRESH_MEAN_C, cv.THRESH_BINARY_INV, 21, 8);
+      } else {
+        cv.Canny(blurred, edges, opts._retry ? lowT * 0.5 : lowT, opts._retry ? highT * 0.5 : highT, 3);
+        cv.dilate(edges, dilated, kernel);
+      }
       cv.findContours(dilated, contours, hierarchy, cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE);
 
       const roiArea = rw * rh;
@@ -187,6 +192,7 @@ export function detectCard(cv, img, px, py, opts = {}) {
   }
 
   if (!opts._retry) return detectCard(cv, img, px, py, { ...opts, _retry: true });
+  if (!opts._thr) return detectCard(cv, img, px, py, { ...opts, _thr: true });
 
   // Fallback box
   const cardW = opts.cardW != null ? opts.cardW : 0.16 * w;
