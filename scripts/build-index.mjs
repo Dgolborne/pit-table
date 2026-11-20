@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadModel, featurize, canonFromRGBA, MODEL_ID, MODEL_DTYPE, DIM } from '../public/js/featurize.js';
 import { quantize } from '../public/js/embed-core.js';
-import { jitterCanon } from './lib/canon-jitter.mjs';
+import { jitterCanon, lowresCanon } from './lib/canon-jitter.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -15,7 +15,7 @@ const ROOT = path.resolve(__dirname, '..');
 
 // --- CLI parsing ---
 function parseArgs(argv) {
-  const args = { limit: null, seed: 1, concurrency: 3, out: 'public/index', assembleOnly: false, aug: 0, augWeight: 0.5, embCache: null, onlyList: null };
+  const args = { limit: null, seed: 1, concurrency: 3, out: 'public/index', assembleOnly: false, aug: 0, augWeight: 0.5, augMode: 'jitter', embCache: null, onlyList: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--limit') args.limit = parseInt(argv[++i], 10);
@@ -25,6 +25,7 @@ function parseArgs(argv) {
     else if (a === '--assemble-only') args.assembleOnly = true;
     else if (a === '--aug') args.aug = parseInt(argv[++i], 10);
     else if (a === '--aug-weight') args.augWeight = parseFloat(argv[++i]);
+    else if (a === '--aug-mode') args.augMode = argv[++i];
     else if (a === '--emb-cache') args.embCache = argv[++i];
     else if (a === '--only-list') args.onlyList = argv[++i];
   }
@@ -40,7 +41,7 @@ let CACHE_EMB;
 if (args.embCache) {
   CACHE_EMB = path.resolve(ROOT, args.embCache);
 } else if (args.aug > 0) {
-  CACHE_EMB = path.join(ROOT, `cache/emb-aug${args.aug}`);
+  CACHE_EMB = path.join(ROOT, `cache/emb-aug${args.aug}${args.augMode === 'lowres' ? '-lowres' : ''}`);
 } else {
   CACHE_EMB = path.join(ROOT, 'cache/emb');
 }
@@ -236,7 +237,7 @@ if (!args.assembleOnly) {
         const augArtSum = new Float32Array(f.art.length);
         const augFullSum = new Float32Array(f.full.length);
         for (let k = 0; k < args.aug; k++) {
-          const fa = await featurize(jitterCanon(canon, rng), model);
+          const fa = await featurize((args.augMode === 'lowres' ? lowresCanon : jitterCanon)(canon, rng), model);
           for (let j = 0; j < f.art.length; j++) augArtSum[j] += fa.art[j];
           for (let j = 0; j < f.full.length; j++) augFullSum[j] += fa.full[j];
         }
@@ -404,6 +405,7 @@ const meta = {
   entries: validEntries.map(e => [e.image, e.cardIndex]),
   aug: args.aug,
   augWeight: args.aug > 0 ? args.augWeight : undefined,
+  augMode: args.aug > 0 ? args.augMode : undefined,
 };
 
 const metaPath = path.join(OUT_DIR, 'meta.json');
