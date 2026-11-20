@@ -71,12 +71,13 @@ export function detectCard(cv, img, px, py, opts = {}) {
 
       const roiArea = rw * rh;
       const cands = []; // { area, score, corners: [[x,y]x4] in ROI coords }
+      const hullCands = []; // same shape; from convex hulls of broken outlines, used only if cands is empty
 
       for (let i = 0; i < contours.size(); i++) {
         const c = contours.get(i);
         try {
           const area = cv.contourArea(c);
-          if (area < 0.004 * roiArea || area > 0.95 * roiArea) continue;
+          if (area < 0.0008 * roiArea || area > 0.95 * roiArea) continue; // low floor: broken outlines have tiny raw area (hull is checked separately)
 
           const peri = cv.arcLength(c, true);
           const approx = new cv.Mat();
@@ -84,7 +85,7 @@ export function detectCard(cv, img, px, py, opts = {}) {
             cv.approxPolyDP(c, approx, 0.02 * peri, true);
             let quadPts = null;
 
-            if (approx.rows === 4 && cv.isContourConvex(approx)) {
+            if (area >= 0.004 * roiArea && approx.rows === 4 && cv.isContourConvex(approx)) {
               quadPts = [];
               for (let j = 0; j < 4; j++) {
                 const p = approx.data32S ? [approx.data32S[j * 2], approx.data32S[j * 2 + 1]] : [approx.data8S[j * 2], approx.data8S[j * 2 + 1]];
@@ -93,8 +94,34 @@ export function detectCard(cv, img, px, py, opts = {}) {
             } else {
               const rect = cv.minAreaRect(c);
               const rectArea = rect.size.width * rect.size.height;
-              if (rectArea > 0 && area / rectArea > 0.85) {
+              if (area >= 0.004 * roiArea && rectArea > 0 && area / rectArea > 0.85) {
                 quadPts = rotatedRectCorners(rect);
+              }
+            }
+
+            let fromHull = false;
+            if (!quadPts) {
+              // Broken outline: the hull of the gappy edge ring is still the card rectangle.
+              const hull = new cv.Mat();
+              const hullApprox = new cv.Mat();
+              try {
+                cv.convexHull(c, hull, false, true);
+                const hullArea = cv.contourArea(hull);
+                if (hullArea >= 0.004 * roiArea && hullArea <= 0.6 * roiArea) {
+                  cv.approxPolyDP(hull, hullApprox, 0.02 * cv.arcLength(hull, true), true);
+                  const hrect = cv.minAreaRect(hull);
+                  const hrectArea = hrect.size.width * hrect.size.height;
+                  if (hullApprox.rows === 4) {
+                    quadPts = [];
+                    for (let j = 0; j < 4; j++) quadPts.push([hullApprox.data32S[j * 2], hullApprox.data32S[j * 2 + 1]]);
+                  } else if (hrectArea > 0 && hullArea / hrectArea > 0.88) {
+                    quadPts = rotatedRectCorners(hrect);
+                  }
+                  if (quadPts) fromHull = hullArea;
+                }
+              } finally {
+                hull.delete();
+                hullApprox.delete();
               }
             }
 
@@ -122,9 +149,10 @@ export function detectCard(cv, img, px, py, opts = {}) {
               // With a known card size (e.g. the PITCH zone) pick the quad closest to one card: on an
               // offset stack the union outline is bigger than the top card. Otherwise the largest
               // qualifying quad (the smallest would be the card's inner art/text frame).
+              const qArea = fromHull || area;
               const expected = opts.cardW ? (opts.cardW * opts.cardW) / CARD_ASPECT : 0;
-              const score = expected ? -Math.abs(Math.log(area / expected)) : area;
-              cands.push({ area, score, corners: quadPts });
+              const score = expected ? -Math.abs(Math.log(qArea / expected)) : qArea;
+              (fromHull ? hullCands : cands).push({ area: qArea, score, corners: quadPts });
             } finally {
               quadMat.delete();
             }
@@ -136,6 +164,7 @@ export function detectCard(cv, img, px, py, opts = {}) {
         }
       }
 
+      if (!cands.length && hullCands.length) cands.push(...hullCands);
       if (cands.length) {
         // Best first; keep up to 2 clearly different runner-ups (area differs >20%) for the matcher to verify.
         cands.sort((a, b) => b.score - a.score);
