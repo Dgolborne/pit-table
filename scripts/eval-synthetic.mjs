@@ -36,6 +36,7 @@ function parseArgs(argv) {
     else if (a === '--save-fails') args.saveFails = argv[++i];
     else if (a === '--hard') args.hard = true;
     else if (a === '--real') args.real = argv[++i];
+    else if (a === '--owner') args.owner = true;
     else if (a === '--norm') args.norm = true;
     else if (a === '--oracle-quad') args.oracleQuad = true;
     else if (a === '--yolo') args.yolo = argv[++i];
@@ -257,7 +258,7 @@ async function main() {
     if (bg) {
       // Real scene: optional sleeve/light glare, then phone/webcam stream softness, downscale, JPEG and noise.
       const glared = rng() < 0.35 ? glare({ data: sceneData, width: SW, height: SH }, rng).data : sceneData;
-      degradedData = (await webcamDegrade(glared, SW, SH, rng)).data;
+      degradedData = (await webcamDegrade(glared, SW, SH, rng, { owner: !!args.owner })).data;
     } else {
       const brightness = rand(0.75, 1.2);
       const contrast = rand(0.85, 1.15);
@@ -359,6 +360,7 @@ async function main() {
     n,
     hard: !!args.hard,
     real: args.real || null,
+    owner: !!args.owner,
     byBg: realBgs ? Object.fromEntries(realBgs.map(b => [b.name, sub(r => r.bg === b.name)])) : undefined,
     sleeved: sub(r => r.sleeved),
     unsleeved: sub(r => !r.sleeved),

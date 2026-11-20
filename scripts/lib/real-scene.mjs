@@ -156,12 +156,14 @@ export function cloneBackground(bg, rng) {
  * @param {number} W - Width.
  * @param {number} H - Height.
  * @param {() => number} rng - Random generator.
+ * @param {{owner?: boolean}} [opts] - owner: simulate the owner's local full-res frame instead of the viewer stream.
  * @returns {Promise<{data:Uint8ClampedArray,width:number,height:number,meta:{blur:number,scale:number,quality:number,noise:number}}>}
  */
-export async function webcamDegrade(data, W, H, rng) {
+export async function webcamDegrade(data, W, H, rng, opts = {}) {
   const blur = Math.max(0.3, 0.6 + rng() * 1.2);
-  const scale = 0.45 + rng() * 0.35;
-  const quality = 40 + Math.floor(rng() * 36);
+  // Viewer stream (default): WebRTC downscale + heavy JPEG. Owner frame (opts.owner): full res, light JPEG.
+  const scale = opts.owner ? 0.9 + rng() * 0.1 : 0.45 + rng() * 0.35;
+  const quality = opts.owner ? 75 + Math.floor(rng() * 16) : 40 + Math.floor(rng() * 36);
   const noise = 2 + rng() * 6;
   let img = sharp(Buffer.from(data.buffer, data.byteOffset, data.byteLength), { raw: { width: W, height: H, channels: 4 } });
   img = img.blur(blur).resize(Math.max(1, Math.round(W * scale)), Math.max(1, Math.round(H * scale)));
