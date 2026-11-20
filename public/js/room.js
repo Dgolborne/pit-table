@@ -4,6 +4,7 @@ import { api, ApiError, me, setName, getToken, setToken, clearToken, loadCards, 
 import { Mesh } from './rtc.js';
 import { CardUI } from './cards-ui.js';
 import { TurnsUI } from './turns-ui.js';
+import { clearMat, clearPitchSpot } from './mat.js';
 
 const S = {
   id: '', token: '', you: null, game: null, seats: [], spectators: [], log: [], seq: -1,
@@ -224,7 +225,11 @@ function cycleCamRotation() {
   const next = ((S.camRot || 0) + 90) % 360;
   localStorage.setItem('pit:camrot', String(next));
   applyOrientation(next);
-  toast(`Camera rotated to ${next}°`);
+  // Mat calibration and pitch spot were in the old picture's coordinates.
+  const hadSpot = !!(S.turnsUI?.mat || S.turnsUI?.pitchSpot);
+  clearMat(); clearPitchSpot();
+  if (S.turnsUI) { S.turnsUI.mat = null; S.turnsUI.pitchSpot = null; S.turnsUI.render(); }
+  toast(`Camera rotated to ${next}°` + (hadSpot ? ' — set your pitch spot again' : ''));
 }
 
 /** Phones held upright send portrait video: tell the player to turn the phone sideways. */
