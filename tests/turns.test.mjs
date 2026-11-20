@@ -287,12 +287,15 @@ test(`12. leaving player is skipped ${runId}`, async () => {
   else if (leaverPid === p2Pid) leaverToken = p2Token;
   else leaverToken = p3Token;
 
+  // a seated observer reads state (a left player's token no longer can)
+  const obsToken = leaverPid === hostPid ? p2Token : hostToken;
+
   // leaver leaves
   const leaveR = await api('POST', `/api/games/${gameId}/action`, { type: 'leave' }, leaverToken);
   assert.equal(leaveR.status, 200);
 
   // current ends turn
-  const st1 = await api('GET', `/api/games/${gameId}/state`, undefined, hostToken);
+  const st1 = await api('GET', `/api/games/${gameId}/state`, undefined, obsToken);
   const curPid = st1.json.turn.current;
   let curToken;
   if (curPid === hostPid) curToken = hostToken;
@@ -302,7 +305,7 @@ test(`12. leaving player is skipped ${runId}`, async () => {
   const endR = await api('POST', `/api/games/${gameId}/action`, { type: 'endTurn' }, curToken);
   assert.equal(endR.status, 200);
 
-  const st2 = await api('GET', `/api/games/${gameId}/state`, undefined, hostToken);
+  const st2 = await api('GET', `/api/games/${gameId}/state`, undefined, obsToken);
   const t2 = st2.json.turn;
   assert.notEqual(t2.current, leaverPid, 'new current should not be the leaver');
   assert.equal(t2.order.length, 2, 'order length should be 2 after leaver removed');
