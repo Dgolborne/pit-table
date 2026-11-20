@@ -593,7 +593,7 @@ export class CardUI {
       for (const c of list) {
         const li = document.createElement('li');
         li.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px;cursor:pointer;border-radius:4px';
-        li.innerHTML = `<img src="${cardImg(c.img)}" alt="" loading="lazy" style="width:36px;height:36px;object-fit:cover"><span class="is-size-7">${escapeHtml(c.name)}</span><span class="pt-muted is-size-7">Life ${c.life ?? '?'}</span>`;
+        li.innerHTML = `<img src="${cardImg(c.img)}" alt="" loading="lazy" style="width:36px;height:36px;object-fit:cover"><span class="is-size-7">${escapeHtml(c.name)}</span><span class="tag is-small ${/Young/.test(c.typeText || '') ? 'is-info' : 'is-warning'} is-light">${/Young/.test(c.typeText || '') ? 'Young' : 'Adult'}</span><span class="pt-muted is-size-7">Life ${c.life ?? '?'}</span>`;
         li.addEventListener('click', () => {
           const setLife = document.getElementById('hero-setlife')?.checked ?? false;
           this.onHeroPick(c, setLife);
@@ -604,14 +604,15 @@ export class CardUI {
     };
 
     // Initial list
-    let heroes = this.cards.filter(c => c.hero && c.upf !== false).slice(0, 40);
+    // Every hero: adult (40-ish life, Classic Constructed) and young (20-ish life, Blitz/UPF) versions.
+    let heroes = this.cards.filter(c => c.hero);
     heroes.sort((a, b) => a.name.localeCompare(b.name));
     renderList(heroes);
 
     searchInput.oninput = () => {
       const q = searchInput.value.trim();
       if (!q) { renderList(heroes); return; }
-      const found = searchCards(this.cards, q, { heroOnly: true, limit: 40 });
+      const found = searchCards(this.cards, q, { heroOnly: true, limit: 200 });
       renderList(found);
     };
 

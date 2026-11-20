@@ -130,6 +130,32 @@ async def main():
             checks["chooseHeroShown"] = False
             notes["chooseHeroShown"] = str(e)
 
+        # ---- 1b. Hero picker lists adult (40 life) and young heroes; picking an adult sets life 40 ----
+        try:
+            await desk.locator(f'.tile[data-pid="{pa}"] .hero-choose').click()
+            await desk.wait_for_selector("#modal-hero.is-active", timeout=5000)
+            n_all = await desk.locator("#hero-results li").count()
+            tags = await desk.evaluate("[...document.querySelectorAll('#hero-results li .tag')].map(t => t.textContent.trim())")
+            await desk.locator("#hero-search").fill("Dorinthea")
+            await asyncio.sleep(0.4)
+            names = await desk.evaluate("[...document.querySelectorAll('#hero-results li')].map(li => li.textContent)")
+            has_both = any("Dorinthea Ironsong" in t and "Adult" in t and "40" in t for t in names) and any("Young" in t and "20" in t for t in names)
+            await desk.locator("#hero-results li", has_text="Dorinthea Ironsong").first.click()
+            ok_hero = False
+            for _ in range(20):
+                strip = await desk.locator(f'.tile[data-pid="{pa}"] .tile-hero').inner_text()
+                life = (await desk.locator(f'.tile[data-pid="{pa}"] .life-value').inner_text()).strip()
+                if "Dorinthea Ironsong" in strip and life == "40":
+                    ok_hero = True
+                    break
+                await asyncio.sleep(0.5)
+            checks["heroPickerAdults"] = n_all > 100 and "Adult" in tags and "Young" in tags and has_both and ok_hero
+            if not checks["heroPickerAdults"]:
+                notes["heroPickerAdults"] = f"n_all={n_all} has_both={has_both} ok_hero={ok_hero}"
+        except Exception as e:
+            checks["heroPickerAdults"] = False
+            notes["heroPickerAdults"] = str(e)
+
         # ---- 2. focusButtonsSized ----
         try:
             ok_desk = True
