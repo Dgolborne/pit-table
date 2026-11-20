@@ -223,6 +223,27 @@ async def main():
             except TimeoutError:
                 checks["downSaved"] = False
 
+            # 2b. Correction: the fix panel opens after 👎; search the true card and pick it
+            try:
+                await wait_for(pB, lambda: pB.evaluate("() => !document.querySelector('#fix-panel')?.classList.contains('is-hidden')"), timeout_s=10, poll_s=0.5)
+                checks["fixPanelOpens"] = True
+            except TimeoutError:
+                checks["fixPanelOpens"] = False
+            if checks["fixPanelOpens"]:
+                await pB.locator("#fix-search").fill("Command and Conquer")
+                try:
+                    await wait_for(pB, lambda: pB.evaluate("() => document.querySelectorAll('#fix-results .fix-item').length > 0"), timeout_s=5, poll_s=0.3)
+                    await pB.locator("#fix-results .fix-item").first.click()
+                    await wait_for(pB, lambda: pB.evaluate("() => (document.querySelector('#fb-status')?.textContent || '').includes('Corrected to')"), timeout_s=20, poll_s=0.5)
+                    checks["correctionSaved"] = True
+                    checks["previewShowsCorrection"] = (await pB.locator("#preview-name").inner_text()).strip() == "Command and Conquer"
+                except TimeoutError:
+                    checks["correctionSaved"] = False
+                    checks["previewShowsCorrection"] = False
+            else:
+                checks["correctionSaved"] = False
+                checks["previewShowsCorrection"] = False
+
             # 3. Run pull-feedback script and verify stored report
             fb_out_dir = TEST_RESULTS / "fb-e2e"
             found_case_dir = None
@@ -252,7 +273,7 @@ async def main():
                             meta = json.loads(meta_path.read_text(encoding="utf-8"))
                         except Exception:
                             continue
-                        if meta.get("gameId") == game_id:
+                        if meta.get("gameId") == game_id and not meta.get("correctedTo"):
                             found_case_dir = d
                             break
 
@@ -295,6 +316,21 @@ async def main():
                 checks["ownerImage"] = False
             if "metaHasResults" not in checks:
                 checks["metaHasResults"] = False
+
+            # 3b. The correction report is stored with the corrected card name
+            checks["correctionStored"] = False
+            if fb_out_dir.exists():
+                for d in fb_out_dir.iterdir():
+                    mp = d / "meta.json"
+                    if not mp.exists():
+                        continue
+                    try:
+                        m = json.loads(mp.read_text(encoding="utf-8"))
+                    except Exception:
+                        continue
+                    if m.get("gameId") == game_id and (m.get("correctedTo") or {}).get("name") == "Command and Conquer":
+                        checks["correctionStored"] = bool(m.get("correctsRid")) and m.get("verdict") == "down"
+                        break
 
             # 4. Manual preview hides feedback buttons on Alice's page
             await pA.locator("#search").fill("Command and Conquer")

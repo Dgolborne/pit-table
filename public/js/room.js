@@ -7,7 +7,7 @@ import { TurnsUI } from './turns-ui.js';
 
 const S = {
   id: '', token: '', you: null, game: null, seats: [], spectators: [], log: [], seq: -1,
-  mesh: null, cardUI: null, cards: [], localStream: null,
+  mesh: null, cardUI: null, cards: [], localStream: null, focusPid: sessionStorage.getItem('pit:focus') || null,
   rotated: new Set(JSON.parse(localStorage.getItem('pit:rot') || '[]')),
   remoteStreams: new Map(), peerStates: new Map(),
   timers: { hb: null, sig: null, safety: null },
@@ -315,7 +315,44 @@ function renderTiles() {
     else buildEmptyTile(tile);
   }
   watchOrientation();
+  applyFocus();
+}
+
+/** Name + hero chips for a tile header. Your own tile offers "Choose hero" until you pick one. */
+function tileTopHtml(seat, self) {
+  const isSpec = S.you?.role === 'spectator';
+  const name = `<span class="pt-chip"><span class="dot ${seat.online ? 'on' : 'off'}"></span> ${escapeHtml(seat.name)}${self ? ' (you)' : ''}</span>`;
+  if (seat.hero) {
+    const img = seat.hero.img ? `<img class="hero-thumb" src="${escapeHtml(seat.hero.img)}" alt="">` : '';
+    return name + `<span class="pt-chip hero-chip" title="${self ? 'Change hero' : escapeHtml(seat.hero.name)}">${img}${escapeHtml(seat.hero.name)}</span>`;
+  }
+  return name + (self && !isSpec ? `<button class="pt-chip hero-chip hero-choose" title="Pick your hero">Choose hero</button>` : '');
+}
+
+/** Viewer-only spotlight: one tile large, the rest in a side column (desktop) or strip (phone). */
+function applyFocus() {
+  const tiles = $('#tiles');
+  const occupied = [...tiles.querySelectorAll('.tile[data-pid]')];
+  if (S.focusPid && !occupied.some(t => t.dataset.pid === S.focusPid)) S.focusPid = null;
+  const on = !!S.focusPid && occupied.length > 1;
+  tiles.classList.toggle('has-focus', on);
+  tiles.style.setProperty('--others', String(Math.max(1, occupied.length - 1)));
+  for (const t of tiles.children) {
+    const f = on && t.dataset.pid === S.focusPid;
+    t.classList.toggle('is-focus', f);
+    const b = t.querySelector('.tile-focus');
+    if (b) {
+      b.title = f ? 'Show all players' : 'Watch this player large';
+      b.innerHTML = `<i data-lucide="${f ? 'minimize-2' : 'maximize-2'}"></i>`;
+    }
+  }
   icons();
+}
+
+function setFocus(pid) {
+  S.focusPid = (pid && pid !== S.focusPid) ? pid : null;
+  if (S.focusPid) sessionStorage.setItem('pit:focus', S.focusPid); else sessionStorage.removeItem('pit:focus');
+  applyFocus();
 }
 
 function buildOccupiedTile(tile, seat) {
@@ -330,10 +367,8 @@ function buildOccupiedTile(tile, seat) {
     <div class="recog-box"></div>
     ${stream ? '' : `<div class="tile-wait has-text-centered">Connecting…</div>`}
     <div class="tile-overlay">
-      <div class="tile-top">
-        <span class="pt-chip"><span class="dot ${seat.online ? 'on' : 'off'}"></span> ${escapeHtml(seat.name)}${self ? ' (you)' : ''}</span>
-        ${seat.hero ? `<span class="pt-chip hero-chip">${escapeHtml(seat.hero.name)}</span>` : ''}
-      </div>
+      <div class="tile-top">${tileTopHtml(seat, self)}</div>
+      <button class="tile-focus" title="Watch this player large"><i data-lucide="maximize-2"></i></button>
       <div class="tile-life" style="${isSpec ? 'display:none' : ''}">
         <button class="life-minus">−</button>
         <span class="life-value">${seat.life}</span>
@@ -351,9 +386,9 @@ function updateOccupiedTile(tile, seat) {
   tile.classList.toggle('is-rotated', S.rotated.has(seat.pid));
   tile.classList.toggle('low-life', seat.life <= 5);
   if (!S.lifeBatches.has(seat.pid)) tile.querySelector('.life-value').textContent = seat.life;
-  tile.querySelector('.tile-top').innerHTML =
-    `<span class="pt-chip"><span class="dot ${seat.online ? 'on' : 'off'}"></span> ${escapeHtml(seat.name)}${self ? ' (you)' : ''}</span>`
-    + (seat.hero ? `<span class="pt-chip hero-chip">${escapeHtml(seat.hero.name)}</span>` : '');
+  const topHtml = tileTopHtml(seat, self);
+  const top = tile.querySelector('.tile-top');
+  if (top.dataset.html !== topHtml) { top.innerHTML = topHtml; top.dataset.html = topHtml; }
   const v = tile.querySelector('video');
   const stream = self ? S.localStream : S.remoteStreams.get(seat.pid);
   if (stream && v.srcObject !== stream) { v.srcObject = stream; playVideo(v); }
@@ -493,6 +528,8 @@ function onTileClick(e) {
   if (btn) { handleLifeDelta(btn, e); return; }
   const val = e.target.closest('.life-value');
   if (val) { openLifeModal(val.closest('.tile').dataset.pid); return; }
+  const foc = e.target.closest('.tile-focus');
+  if (foc) { setFocus(foc.closest('.tile').dataset.pid); return; }
   const hero = e.target.closest('.hero-chip');
   if (hero && hero.closest('.tile').dataset.pid === S.you?.pid) { S.cardUI?.openHeroPicker(); return; }
   const inv = e.target.closest('.invite-btn');

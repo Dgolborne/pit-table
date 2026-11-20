@@ -1,0 +1,311 @@
+"""E2E layout test: three players (two desktops + one phone), side column tiles, focus/spotlight behavior, button sizing, and console-error hygiene.
+
+Run from the repo root on PD2 with the Playwright venv. Writes screenshots to test-results/layout/.
+"""
+import asyncio
+import json
+import secrets
+import sys
+import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, "tests")
+from playwright.async_api import async_playwright  # noqa: E402
+from gate_unlock import unlock  # noqa: E402
+
+BASE = "http://localhost:8130"
+OUT = Path("test-results/layout")
+CAM = json.loads(Path("test-results/fakecams/manifest.json").read_text())[0]["y4m"]
+
+
+def http_json(method, url, payload=None, token=None):
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    req = urllib.request.Request(url, data=json.dumps(payload).encode() if payload is not None else None, headers=headers, method=method)
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read())
+
+
+async def open_player(pw, game_id, pid, name, token, args, viewport, mobile, perms):
+    b = await pw.chromium.launch(args=args)
+    ctx = await b.new_context(viewport=viewport, is_mobile=mobile, has_touch=mobile, permissions=perms)
+    p = await ctx.new_page()
+    errors = []
+
+    def _on_console(msg):
+        if msg.type == "error":
+            errors.append(msg.text)
+
+    p.on("console", _on_console)
+    await unlock(p)
+    await p.goto(BASE + "/", wait_until="domcontentloaded")
+    await p.evaluate(
+        "([pid,name,k,t]) => { localStorage.setItem('pit:pid',pid); localStorage.setItem('pit:name',name); localStorage.setItem(k,t); }",
+        [pid, name, f"pit:tok:{game_id}", token],
+    )
+    await p.goto(f"{BASE}/game/{game_id}?norecog=1", wait_until="domcontentloaded")
+    return b, p, errors
+
+
+async def _wait_tiles(page, pid, count=3, timeout=90):
+    """Poll until `count` occupied tiles are present and each remote video has width > 16."""
+    deadline = asyncio.get_event_loop().time() + timeout
+    while asyncio.get_event_loop().time() < deadline:
+        try:
+            n = await page.locator(".tile[data-pid]").count()
+            if n == count:
+                ok = True
+                for i in range(n):
+                    v = page.locator(".tile[data-pid] video").nth(i)
+                    w = await v.evaluate("el => el.videoWidth || 0")
+                    if w <= 16:
+                        ok = False
+                        break
+                if ok:
+                    return True
+        except Exception:
+            pass
+        await asyncio.sleep(1)
+    return False
+
+
+async def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+
+    prefix = "pLay"
+    pa = prefix + secrets.token_hex(10)  # Desk
+    pl = prefix + secrets.token_hex(10)  # Lap
+    pp = prefix + secrets.token_hex(10)  # Phone
+
+    g = http_json(
+        "POST",
+        BASE + "/api/games",
+        {
+            "format": "Ultimate Pit Fight",
+            "language": "English",
+            "visibility": "private",
+            "seatLimit": 4,
+            "playerName": "Desk",
+            "pid": pa,
+        },
+    )
+    j1 = http_json("POST", f"{BASE}/api/games/{g['id']}/join", {"pid": pl, "name": "Lap"})
+    j2 = http_json("POST", f"{BASE}/api/games/{g['id']}/join", {"pid": pp, "name": "Phone"})
+
+    fake = [
+        "--use-fake-ui-for-media-stream",
+        "--use-fake-device-for-media-stream",
+        f"--use-file-for-fake-video-capture={CAM}",
+    ]
+
+    checks = {}
+    notes = {}
+    browsers = []
+
+    async with async_playwright() as pw:
+        bd, desk, err_d = await open_player(
+            pw, g["id"], pa, "Desk", g["token"], fake, {"width": 1400, "height": 900}, False, ["camera", "microphone"]
+        )
+        bl, lap, err_l = await open_player(
+            pw, g["id"], pl, "Lap", j1["token"], fake, {"width": 1400, "height": 900}, False, ["camera", "microphone"]
+        )
+        bp, phone, err_p = await open_player(
+            pw, g["id"], pp, "Phone", j2["token"], fake, {"width": 390, "height": 844}, True, ["camera", "microphone"]
+        )
+        browsers.extend([bd, bl, bp])
+
+        # Wait for all three tiles to be occupied with video on the Desk page.
+        await _wait_tiles(desk, pa, count=3, timeout=90)
+
+        # ---- 1. chooseHeroShown ----
+        try:
+            own_tile = desk.locator(f'.tile[data-pid="{pa}"]')
+            hero = own_tile.locator(".hero-choose")
+            hero_visible = await hero.is_visible()
+            lap_tile = desk.locator(f'.tile[data-pid="{pl}"]')
+            lap_has_hero = (await lap_tile.locator(".hero-choose").count()) > 0
+            checks["chooseHeroShown"] = hero_visible and not lap_has_hero
+        except Exception as e:
+            checks["chooseHeroShown"] = False
+            notes["chooseHeroShown"] = str(e)
+
+        # ---- 2. focusButtonsSized ----
+        try:
+            ok_desk = True
+            for i in range(await desk.locator(".tile[data-pid] .tile-focus").count()):
+                bb = await desk.locator(".tile[data-pid] .tile-focus").nth(i).bounding_box()
+                if not bb or bb["width"] < 32 or bb["height"] < 32:
+                    ok_desk = False
+                    break
+
+            ok_phone = True
+            for i in range(await phone.locator(".tile-focus").count()):
+                loc = phone.locator(".tile-focus").nth(i)
+                if not await loc.is_visible():
+                    continue
+                bb = await loc.bounding_box()
+                if not bb or bb["width"] < 36 or bb["height"] < 36:
+                    ok_phone = False
+                    break
+
+            checks["focusButtonsSized"] = ok_desk and ok_phone
+        except Exception as e:
+            checks["focusButtonsSized"] = False
+            notes["focusButtonsSized"] = str(e)
+
+        # ---- 3. Desktop spotlight ----
+        try:
+            await desk.locator(f'.tile[data-pid="{pl}"] .tile-focus').click()
+            await asyncio.sleep(0.5)
+
+            tiles_el = desk.locator("#tiles")
+            has_focus = "has-focus" in (await tiles_el.get_attribute("class")) or False
+
+            focused_bb = await desk.locator(f'.tile[data-pid="{pl}"]').bounding_box()
+            other_boxes = []
+            for i in range(await desk.locator(".tile[data-pid]").count()):
+                t = desk.locator(".tile[data-pid]").nth(i)
+                pid_attr = await t.get_attribute("data-pid")
+                if pid_attr == pl:
+                    continue
+                bb = await t.bounding_box()
+                if bb:
+                    other_boxes.append(bb)
+
+            width_ok = True
+            x_same = True
+            right_of = True
+            if focused_bb and len(other_boxes) >= 2:
+                for ob in other_boxes:
+                    if focused_bb["width"] < 2.5 * ob["width"]:
+                        width_ok = False
+                if abs(other_boxes[0]["x"] - other_boxes[1]["x"]) >= 4:
+                    x_same = False
+                for ob in other_boxes:
+                    if not (ob["x"] > focused_bb["x"] + focused_bb["width"] - 2):
+                        right_of = False
+
+            checks["deskFocusLayout"] = has_focus and width_ok and x_same and right_of
+            await desk.screenshot(path=str(OUT / "desk_focus.png"))
+        except Exception as e:
+            checks["deskFocusLayout"] = False
+            notes["deskFocusLayout"] = str(e)
+
+        # focusPersistsReload
+        try:
+            game_url = f"{BASE}/game/{g['id']}?norecog=1"
+            await desk.goto(game_url, wait_until="domcontentloaded")
+            await _wait_tiles(desk, pa, count=3, timeout=60)
+
+            tiles_el2 = desk.locator("#tiles")
+            has_focus2 = "has-focus" in (await tiles_el2.get_attribute("class")) or False
+            focus_pid = await desk.locator(".tile.is-focus").get_attribute("data-pid")
+            checks["focusPersistsReload"] = has_focus2 and focus_pid == pl
+        except Exception as e:
+            checks["focusPersistsReload"] = False
+            notes["focusPersistsReload"] = str(e)
+
+        # deskUnfocus
+        try:
+            await desk.locator(f'.tile[data-pid="{pl}"] .tile-focus').click()
+            await asyncio.sleep(0.5)
+            tiles_el3 = desk.locator("#tiles")
+            cls3 = await tiles_el3.get_attribute("class") or ""
+            checks["deskUnfocus"] = "has-focus" not in cls3
+        except Exception as e:
+            checks["deskUnfocus"] = False
+            notes["deskUnfocus"] = str(e)
+
+        # ---- 4. Phone spotlight ----
+        try:
+            await phone.click('#mobile-tabs [data-mtab="table"]')
+            await asyncio.sleep(0.5)
+            await phone.locator(f'.tile[data-pid="{pa}"] .tile-focus').click()
+            await asyncio.sleep(0.5)
+
+            focused_bb = await phone.locator(f'.tile[data-pid="{pa}"]').bounding_box()
+            other_boxes = []
+            for i in range(await phone.locator(".tile[data-pid]").count()):
+                t = phone.locator(".tile[data-pid]").nth(i)
+                pid_attr = await t.get_attribute("data-pid")
+                if pid_attr == pa:
+                    continue
+                bb = await t.bounding_box()
+                if bb:
+                    other_boxes.append(bb)
+
+            width_ok = focused_bb and (focused_bb["width"] >= 0.9 * 390 - 20)
+            below_ok = True
+            side_by_side = True
+            if len(other_boxes) >= 2:
+                for ob in other_boxes:
+                    if not (ob["y"] >= focused_bb["y"] + focused_bb["height"] - 2):
+                        below_ok = False
+                if abs(other_boxes[0]["y"] - other_boxes[1]["y"]) >= 4:
+                    side_by_side = False
+
+            checks["phoneFocusLayout"] = bool(width_ok and below_ok and side_by_side)
+        except Exception as e:
+            checks["phoneFocusLayout"] = False
+            notes["phoneFocusLayout"] = str(e)
+
+        # phoneNoHScroll
+        try:
+            sw = await phone.evaluate("document.documentElement.scrollWidth")
+            iw = await phone.evaluate("window.innerWidth")
+            checks["phoneNoHScroll"] = sw <= iw + 1
+            await phone.screenshot(path=str(OUT / "phone_focus.png"))
+        except Exception as e:
+            checks["phoneNoHScroll"] = False
+            notes["phoneNoHScroll"] = str(e)
+
+        # ---- 5. phoneButtonsMin ----
+        try:
+            await phone.click('#mobile-tabs [data-mtab="me"]')
+            await asyncio.sleep(0.5)
+            ok = True
+            for i in range(await phone.locator("#controls button").count()):
+                btn = phone.locator("#controls button").nth(i)
+                if not await btn.is_visible():
+                    continue
+                bb = await btn.bounding_box()
+                if not bb or bb["height"] < 40:
+                    ok = False
+                    break
+            checks["phoneButtonsMin"] = ok
+            await phone.screenshot(path=str(OUT / "phone_me.png"))
+        except Exception as e:
+            checks["phoneButtonsMin"] = False
+            notes["phoneButtonsMin"] = str(e)
+
+        # ---- 6. noConsoleErrors ----
+        try:
+            all_errors = err_d + err_l + err_p
+            filtered = [e for e in all_errors if "favicon" not in e and "Failed to load resource" not in e]
+            checks["noConsoleErrors"] = len(filtered) == 0
+            if filtered:
+                notes["noConsoleErrors"] = "; ".join(filtered[:5])
+        except Exception as e:
+            checks["noConsoleErrors"] = False
+            notes["noConsoleErrors"] = str(e)
+
+    # Close browsers in finally (already inside async with, but close explicitly for safety)
+    for b in browsers:
+        try:
+            await b.close()
+        except Exception:
+            pass
+
+    result = {
+        "pass": all(checks.values()),
+        "checks": checks,
+        "game_id": g["id"],
+    }
+    if notes:
+        result["notes"] = notes
+    print(json.dumps(result, indent=2))
+    sys.exit(0 if result["pass"] else 1)
+
+
+asyncio.run(main())

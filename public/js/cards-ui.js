@@ -310,6 +310,7 @@ export class CardUI {
         const down = document.getElementById('fb-down');
         if (up) { up.classList.remove('is-hidden'); up.removeAttribute('disabled'); }
         if (down) { down.classList.remove('is-hidden'); down.removeAttribute('disabled'); }
+        document.getElementById('fb-fix')?.classList.remove('is-hidden');
         const status = document.getElementById('fb-status');
         if (status) status.textContent = '';
       } else {
@@ -337,7 +338,7 @@ export class CardUI {
     return url.length > 940000 ? null : url;
   }
 
-  async sendFeedback(verdict) {
+  async sendFeedback(verdict, extra = {}) {
     if (!this.lastPin || !this.submitFeedback) return;
     const rid = Array.from(crypto.getRandomValues(new Uint8Array(12))).map(b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
     const { pid, result, name } = this.lastPin;
@@ -350,7 +351,8 @@ export class CardUI {
       lowRes: !!result.lowRes,
       quad: result.quad ?? null,
       results: (result.results || []).slice(0, 5).map(r => ({ cardIndex: r.cardIndex, name: this.cards[r.cardIndex]?.name, image: r.image, score: r.score })),
-      click: this.lastPinXY || null
+      click: this.lastPinXY || null,
+      ...extra
     };
     const frame = this.grabFrame(this.getVideo(pid), 1280);
     const up = document.getElementById('fb-up');
@@ -364,7 +366,9 @@ export class CardUI {
       if (pid !== this.selfPid) {
         this.sendData(pid, { t: 'snap-req', rid });
       }
-      if (status) status.textContent = verdict === 'down' ? 'Thanks — saved as a test case' : 'Thanks!';
+      if (status) status.textContent = extra.correctedTo ? `Corrected to ${extra.correctedTo.name} — saved as a test case`
+        : verdict === 'down' ? 'Thanks — saved. Which card was it?' : 'Thanks!';
+      return rid;
     } catch (e) {
       if (up) up.removeAttribute('disabled');
       if (down) down.removeAttribute('disabled');
@@ -376,7 +380,77 @@ export class CardUI {
     const up = document.getElementById('fb-up');
     const down = document.getElementById('fb-down');
     if (up) up.addEventListener('click', () => this.sendFeedback('up'));
-    if (down) down.addEventListener('click', () => this.sendFeedback('down'));
+    if (down) down.addEventListener('click', async () => {
+      const pin = this.lastPin;
+      const rid = await this.sendFeedback('down');
+      if (rid && pin) this.openFix(pin, rid);
+    });
+    document.getElementById('fb-fix')?.addEventListener('click', () => { if (this.lastPin) this.openFix(this.lastPin, null); });
+    const fs = document.getElementById('fix-search');
+    if (fs) fs.addEventListener('input', () => {
+      clearTimeout(this._fixDebounce);
+      this._fixDebounce = setTimeout(() => this.renderFixResults(fs.value.trim()), 120);
+    });
+  }
+
+  /** Show the correction panel for a pinned recognition: top candidates + search. */
+  openFix(pin, reportRid) {
+    this.fixing = { pin, reportRid, xy: this.lastPinXY };
+    const panel = document.getElementById('fix-panel');
+    const cands = document.getElementById('fix-cands');
+    if (!panel || !cands) return;
+    cands.innerHTML = '';
+    const seen = new Set();
+    for (const r of (pin.result?.results || [])) {
+      const c = this.cards[r.cardIndex];
+      if (!c || seen.has(c.name) || c.name === pin.name) continue;
+      seen.add(c.name);
+      cands.appendChild(this.fixItem(c, r.image));
+      if (seen.size >= 5) break;
+    }
+    if (!seen.size) cands.innerHTML = '<span class="is-size-7 pt-muted">No close matches — search below.</span>';
+    document.getElementById('fix-results').innerHTML = '';
+    const fs = document.getElementById('fix-search');
+    if (fs) fs.value = '';
+    panel.classList.remove('is-hidden');
+    panel.scrollIntoView({ block: 'nearest' });
+  }
+
+  /** One clickable candidate (thumbnail + name). */
+  fixItem(card, image) {
+    const b = document.createElement('button');
+    b.className = 'fix-item';
+    b.type = 'button';
+    b.title = card.name;
+    b.innerHTML = `<img src="${cardImg(image || card.img)}" alt="" loading="lazy"><span>${escapeHtml(card.name)}</span><span class="pitch-dot ${pitchClass(card.pitch)}"></span>`;
+    b.addEventListener('click', () => this.applyFix(card, image));
+    return b;
+  }
+
+  renderFixResults(q) {
+    const ul = document.getElementById('fix-results');
+    if (!ul) return;
+    ul.innerHTML = '';
+    if (!q) return;
+    for (const c of searchCards(this.cards, q, { limit: 8 })) {
+      const li = document.createElement('li');
+      li.appendChild(this.fixItem(c));
+      ul.appendChild(li);
+    }
+  }
+
+  /** User picked the right card: show it and save a labelled report (with a frame) for the test set. */
+  async applyFix(card, image) {
+    const f = this.fixing;
+    if (!f) return;
+    this.fixing = null;
+    document.getElementById('fix-panel')?.classList.add('is-hidden');
+    this.preview(card, { image, source: `Corrected by you (camera said ${f.pin.name})` });
+    this.lastPin = f.pin;
+    this.lastPinXY = f.xy;
+    await this.sendFeedback('down', { correctedTo: { cardIndex: this.cards.indexOf(card), name: card.name, id: card.id ?? null }, correctsRid: f.reportRid || null });
+    this.lastPin = null;
+    for (const id of ['fb-up', 'fb-down', 'fb-fix']) document.getElementById(id)?.classList.add('is-hidden');
   }
 
   hideHover() {
@@ -393,7 +467,8 @@ export class CardUI {
     pc.classList.remove('is-hidden');
     // Feedback buttons belong to a camera recognition; show() re-enables them after a pin.
     this.lastPin = null;
-    for (const id of ['fb-up', 'fb-down']) document.getElementById(id)?.classList.add('is-hidden');
+    for (const id of ['fb-up', 'fb-down', 'fb-fix']) document.getElementById(id)?.classList.add('is-hidden');
+    if (!this._keepFix) document.getElementById('fix-panel')?.classList.add('is-hidden');
     const fbs = document.getElementById('fb-status'); if (fbs) fbs.textContent = '';
 
     document.getElementById('preview-img').src = cardImg(image || card.img);

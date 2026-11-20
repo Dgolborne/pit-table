@@ -896,3 +896,36 @@ select {
   font-weight: 600;
   pointer-events: none;
 }
+/* ---------- Spotlight (one player large) ---------- */
+.tile-focus { position: absolute; right: 10px; bottom: 10px; width: 36px; height: 36px; border-radius: 10px;
+  border: 1px solid var(--line); background: rgba(10,10,18,.72); color: var(--text); display: flex; align-items: center;
+  justify-content: center; cursor: pointer; pointer-events: auto; z-index: 3; }
+.tile-focus:hover { border-color: var(--accent2); }
+.tile-focus svg { width: 18px; height: 18px; }
+.hero-chip { cursor: default; gap: 6px; }
+.hero-thumb { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; object-position: 50% 18%; }
+.hero-choose { cursor: pointer; pointer-events: auto; border: 1px dashed var(--accent2); background: rgba(168,85,247,.18); color: var(--text); font: inherit; }
+.tile-top .hero-chip { pointer-events: auto; }
+#tiles.has-focus { grid-template-columns: minmax(0, 1fr) clamp(180px, 22%, 300px); grid-template-rows: repeat(var(--others), minmax(0, 1fr)); }
+#tiles.has-focus .tile { grid-column: 2; min-height: 0; }
+#tiles.has-focus .tile.is-focus { grid-column: 1; grid-row: 1 / -1; }
+#tiles.has-focus .tile.is-empty { display: none; }
+#tiles.has-focus .tile:not(.is-focus) .tile-life { transform: scale(.8); transform-origin: left bottom; }
+#tiles.has-focus .tile:not(.is-focus) .tile-pitch { display: none; }
+@media (max-width: 768px) {
+  #tiles.has-focus { grid-template-columns: repeat(var(--others), minmax(0, 1fr)); grid-template-rows: none; }
+  #tiles.has-focus .tile { grid-column: auto; height: calc((100vw - 16px) / var(--others) * 0.75); }
+  #tiles.has-focus .tile.is-focus { grid-column: 1 / -1; grid-row: 1; height: calc((100vw - 16px) * 0.75); }
+  #tiles.has-focus .tile:not(.is-focus) .tile-life,
+  #tiles.has-focus .tile:not(.is-focus) .tile-top .hero-chip { display: none; }
+  .tile-focus { width: 40px; height: 40px; }
+}
+/* ---------- Card correction ---------- */
+.fix-panel { border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: rgba(168,85,247,.06); }
+.fix-cands { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.fix-results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.fix-item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 4px 8px; border-radius: 8px;
+  border: 1px solid var(--line); background: transparent; color: var(--text); text-align: left; cursor: pointer; font: inherit; }
+.fix-item:hover, .fix-item:focus-visible { border-color: var(--accent2); background: rgba(168,85,247,.12); }
+.fix-item img { width: 36px; height: 36px; object-fit: cover; object-position: 50% 20%; border-radius: 4px; flex: none; }
+.fix-item span:first-of-type { flex: 1; font-size: .8rem; }
