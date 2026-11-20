@@ -318,27 +318,44 @@ function renderTiles() {
   applyFocus();
 }
 
-/** Name + hero chips for a tile header. Your own tile offers "Choose hero" until you pick one. */
+/** Name chip for a tile header (top right). */
 function tileTopHtml(seat, self) {
-  const isSpec = S.you?.role === 'spectator';
-  const name = `<span class="pt-chip"><span class="dot ${seat.online ? 'on' : 'off'}"></span> ${escapeHtml(seat.name)}${self ? ' (you)' : ''}</span>`;
-  if (seat.hero) {
-    const img = seat.hero.img ? `<img class="hero-thumb" src="${escapeHtml(seat.hero.img)}" alt="">` : '';
-    return name + `<span class="pt-chip hero-chip" title="${self ? 'Change hero' : escapeHtml(seat.hero.name)}">${img}${escapeHtml(seat.hero.name)}</span>`;
-  }
-  return name + (self && !isSpec ? `<button class="pt-chip hero-chip hero-choose" title="Pick your hero">Choose hero</button>` : '');
+  return `<span class="pt-chip name-chip"><span class="dot ${seat.online ? 'on' : 'off'}"></span> ${escapeHtml(seat.name)}${self ? ' (you)' : ''}</span>`;
 }
 
-/** Viewer-only spotlight: one tile large, the rest in a side column (desktop) or strip (phone). */
+/** Hero strip along the bottom of a tile. Your own tile offers "Choose hero" until you pick one. */
+function heroStripHtml(seat, self) {
+  const isSpec = S.you?.role === 'spectator';
+  if (seat.hero) {
+    const img = seat.hero.img ? `<img class="hero-thumb" src="${escapeHtml(seat.hero.img)}" alt="">` : '';
+    return `<span class="hero-chip${self && !isSpec ? ' is-mine' : ''}" title="${self ? 'Change hero' : escapeHtml(seat.hero.name)}">${img}<span class="hero-name">${escapeHtml(seat.hero.name)}</span></span>`;
+  }
+  return self && !isSpec ? `<button class="hero-chip hero-choose" title="Pick your hero">Choose hero</button>` : `<span class="hero-none">No hero yet</span>`;
+}
+/** Phones (portrait) and short landscape screens get a spotlight by default. */
+const COMPACT_MQ = matchMedia('(max-width: 768px), (max-height: 500px) and (orientation: landscape)');
+const LANDSCAPE_MQ = matchMedia('(max-height: 500px) and (orientation: landscape)');
+
+/** The tile to show large: the one the viewer picked, else on compact screens the active player (or first other player). */
+function effectiveFocus(occupied) {
+  if (S.focusPid === 'none') return null;
+  const pids = occupied.map(t => t.dataset.pid);
+  if (S.focusPid && pids.includes(S.focusPid)) return S.focusPid;
+  const minTiles = LANDSCAPE_MQ.matches ? 2 : 3;
+  if (!COMPACT_MQ.matches || pids.length < minTiles) return null;
+  if (S.turn?.current && pids.includes(S.turn.current)) return S.turn.current;
+  return pids.find(p => p !== S.you?.pid) || pids[0];
+}
+
+/** Viewer-only spotlight: one tile large, the rest in a side column (desktop/landscape) or strip (phone). */
 function applyFocus() {
   const tiles = $('#tiles');
   const occupied = [...tiles.querySelectorAll('.tile[data-pid]')];
-  if (S.focusPid && !occupied.some(t => t.dataset.pid === S.focusPid)) S.focusPid = null;
-  const on = !!S.focusPid && occupied.length > 1;
-  tiles.classList.toggle('has-focus', on);
+  const fp = occupied.length > 1 ? effectiveFocus(occupied) : null;
+  tiles.classList.toggle('has-focus', !!fp);
   tiles.style.setProperty('--others', String(Math.max(1, occupied.length - 1)));
   for (const t of tiles.children) {
-    const f = on && t.dataset.pid === S.focusPid;
+    const f = !!fp && t.dataset.pid === fp;
     t.classList.toggle('is-focus', f);
     const b = t.querySelector('.tile-focus');
     if (b) {
@@ -349,12 +366,15 @@ function applyFocus() {
   icons();
 }
 
+/** Tap a tile's focus button: watch it large, or (if it is already large) go back to the grid. */
 function setFocus(pid) {
-  S.focusPid = (pid && pid !== S.focusPid) ? pid : null;
-  if (S.focusPid) sessionStorage.setItem('pit:focus', S.focusPid); else sessionStorage.removeItem('pit:focus');
+  const occupied = [...$('#tiles').querySelectorAll('.tile[data-pid]')];
+  S.focusPid = pid && pid !== effectiveFocus(occupied) ? pid : 'none';
+  sessionStorage.setItem('pit:focus', S.focusPid);
   applyFocus();
 }
-
+COMPACT_MQ.addEventListener?.('change', () => applyFocus());
+LANDSCAPE_MQ.addEventListener?.('change', () => applyFocus());
 function buildOccupiedTile(tile, seat) {
   const self = seat.pid === S.you?.pid;
   const isSpec = S.you?.role === 'spectator';
@@ -369,6 +389,7 @@ function buildOccupiedTile(tile, seat) {
     <div class="tile-overlay">
       <div class="tile-top">${tileTopHtml(seat, self)}</div>
       <button class="tile-focus" title="Watch this player large"><i data-lucide="maximize-2"></i></button>
+      <div class="tile-hero">${heroStripHtml(seat, self)}</div>
       <div class="tile-life" style="${isSpec ? 'display:none' : ''}">
         <button class="life-minus">−</button>
         <span class="life-value">${seat.life}</span>
@@ -389,6 +410,9 @@ function updateOccupiedTile(tile, seat) {
   const topHtml = tileTopHtml(seat, self);
   const top = tile.querySelector('.tile-top');
   if (top.dataset.html !== topHtml) { top.innerHTML = topHtml; top.dataset.html = topHtml; }
+  const heroHtml = heroStripHtml(seat, self);
+  const strip = tile.querySelector('.tile-hero');
+  if (strip && strip.dataset.html !== heroHtml) { strip.innerHTML = heroHtml; strip.dataset.html = heroHtml; }
   const v = tile.querySelector('video');
   const stream = self ? S.localStream : S.remoteStreams.get(seat.pid);
   if (stream && v.srcObject !== stream) { v.srcObject = stream; playVideo(v); }

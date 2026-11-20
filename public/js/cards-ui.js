@@ -386,6 +386,8 @@ export class CardUI {
       if (rid && pin) this.openFix(pin, rid);
     });
     document.getElementById('fb-fix')?.addEventListener('click', () => { if (this.lastPin) this.openFix(this.lastPin, null); });
+    document.querySelectorAll('[data-fix-close]').forEach((el) => el.addEventListener('click', () => this.closeFix()));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.fixing) this.closeFix(); });
     const fs = document.getElementById('fix-search');
     if (fs) fs.addEventListener('input', () => {
       clearTimeout(this._fixDebounce);
@@ -413,7 +415,15 @@ export class CardUI {
     const fs = document.getElementById('fix-search');
     if (fs) fs.value = '';
     panel.classList.remove('is-hidden');
-    panel.scrollIntoView({ block: 'nearest' });
+    document.documentElement.classList.add('fix-open');
+    if (fs && !matchMedia('(pointer: coarse)').matches) fs.focus();
+  }
+
+  /** Hide the correction sheet without saving. */
+  closeFix() {
+    this.fixing = null;
+    document.getElementById('fix-panel')?.classList.add('is-hidden');
+    document.documentElement.classList.remove('fix-open');
   }
 
   /** One clickable candidate (thumbnail + name). */
@@ -422,7 +432,7 @@ export class CardUI {
     b.className = 'fix-item';
     b.type = 'button';
     b.title = card.name;
-    b.innerHTML = `<img src="${cardImg(image || card.img)}" alt="" loading="lazy"><span>${escapeHtml(card.name)}</span><span class="pitch-dot ${pitchClass(card.pitch)}"></span>`;
+    b.innerHTML = `<img src="${cardImg(image || card.img)}" alt="" loading="lazy"><span class="fix-name"><span class="pitch-dot ${pitchClass(card.pitch)}"></span>${escapeHtml(card.name)}</span>`;
     b.addEventListener('click', () => this.applyFix(card, image));
     return b;
   }
@@ -432,11 +442,7 @@ export class CardUI {
     if (!ul) return;
     ul.innerHTML = '';
     if (!q) return;
-    for (const c of searchCards(this.cards, q, { limit: 8 })) {
-      const li = document.createElement('li');
-      li.appendChild(this.fixItem(c));
-      ul.appendChild(li);
-    }
+    for (const c of searchCards(this.cards, q, { limit: 12 })) ul.appendChild(this.fixItem(c));
   }
 
   /** User picked the right card: show it and save a labelled report (with a frame) for the test set. */
@@ -444,7 +450,7 @@ export class CardUI {
     const f = this.fixing;
     if (!f) return;
     this.fixing = null;
-    document.getElementById('fix-panel')?.classList.add('is-hidden');
+    this.closeFix();
     this.preview(card, { image, source: `Corrected by you (camera said ${f.pin.name})` });
     this.lastPin = f.pin;
     this.lastPinXY = f.xy;

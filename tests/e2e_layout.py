@@ -183,8 +183,8 @@ async def main():
                 if abs(other_boxes[0]["x"] - other_boxes[1]["x"]) >= 4:
                     x_same = False
                 for ob in other_boxes:
-                    if not (ob["x"] > focused_bb["x"] + focused_bb["width"] - 2):
-                        right_of = False
+                    if not (ob["x"] + ob["width"] < focused_bb["x"] + 2):
+                        right_of = False  # now means: others are LEFT of the spotlight
 
             checks["deskFocusLayout"] = has_focus and width_ok and x_same and right_of
             await desk.screenshot(path=str(OUT / "desk_focus.png"))
@@ -221,15 +221,18 @@ async def main():
         try:
             await phone.click('#mobile-tabs [data-mtab="table"]')
             await asyncio.sleep(0.5)
-            await phone.locator(f'.tile[data-pid="{pa}"] .tile-focus').click()
+            auto_cls = await phone.locator("#tiles").get_attribute("class") or ""
+            auto_pid = await phone.evaluate("document.querySelector('.tile.is-focus')?.dataset.pid || null")
+            checks["phoneAutoFocus"] = "has-focus" in auto_cls and auto_pid == pa
+            await phone.locator(f'.tile[data-pid="{pl}"] .tile-focus').click()
             await asyncio.sleep(0.5)
 
-            focused_bb = await phone.locator(f'.tile[data-pid="{pa}"]').bounding_box()
+            focused_bb = await phone.locator(f'.tile[data-pid="{pl}"]').bounding_box()
             other_boxes = []
             for i in range(await phone.locator(".tile[data-pid]").count()):
                 t = phone.locator(".tile[data-pid]").nth(i)
                 pid_attr = await t.get_attribute("data-pid")
-                if pid_attr == pa:
+                if pid_attr == pl:
                     continue
                 bb = await t.bounding_box()
                 if bb:
@@ -278,6 +281,42 @@ async def main():
         except Exception as e:
             checks["phoneButtonsMin"] = False
             notes["phoneButtonsMin"] = str(e)
+
+        # ---- 5b. Landscape phone: auto spotlight, left column, drawer with controls ----
+        try:
+            bls, land, err_ls = await open_player(
+                pw, g["id"], pp, "Phone", j2["token"], fake, {"width": 844, "height": 390}, True, ["camera", "microphone"]
+            )
+            browsers.append(bls)
+            await _wait_tiles(land, pp, count=3, timeout=90)
+            await asyncio.sleep(1)
+            cls = await land.locator("#tiles").get_attribute("class") or ""
+            fpid = await land.evaluate("document.querySelector('.tile.is-focus')?.dataset.pid || null")
+            fbb = await land.locator(".tile.is-focus").bounding_box() if fpid else None
+            others = []
+            for i in range(await land.locator(".tile[data-pid]").count()):
+                t = land.locator(".tile[data-pid]").nth(i)
+                if await t.get_attribute("data-pid") == fpid:
+                    continue
+                bb = await t.bounding_box()
+                if bb:
+                    others.append(bb)
+            left_ok = bool(fbb) and len(others) == 2 and all(o["x"] + o["width"] < fbb["x"] + 2 for o in others)
+            fits = bool(fbb) and fbb["y"] + fbb["height"] <= 390 + 1
+            checks["landscapeSpotlight"] = "has-focus" in cls and left_ok and fits
+            await land.screenshot(path=str(OUT / "landscape.png"))
+            await land.locator("#drawer-toggle").click()
+            await asyncio.sleep(0.6)
+            open_cls = await land.locator("#room").get_attribute("class") or ""
+            sbb = await land.locator("#sidebar").bounding_box()
+            has_controls = await land.evaluate("!!document.querySelector('#sidebar #controls')")
+            checks["landscapeDrawer"] = "drawer-open" in open_cls and bool(sbb) and sbb["x"] < 844 - 100 and has_controls
+            await land.screenshot(path=str(OUT / "landscape_drawer.png"))
+            err_p.extend(err_ls)
+        except Exception as e:
+            checks["landscapeSpotlight"] = checks.get("landscapeSpotlight", False)
+            checks["landscapeDrawer"] = False
+            notes["landscape"] = str(e)
 
         # ---- 6. noConsoleErrors ----
         try:

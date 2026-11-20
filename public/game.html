@@ -51,6 +51,7 @@
     </header>
 
     <main id="tiles" class="tiles-4"></main>
+    <button id="drawer-toggle" class="drawer-toggle" title="Card, chat and controls" aria-label="Open panel"><i data-lucide="chevron-left"></i></button>
 
     <aside id="sidebar">
       <div id="preview" class="pt-panel p-3" data-mpanel="card">
@@ -74,14 +75,8 @@
           <div class="is-flex is-align-items-center mt-2" style="gap:6px">
             <button id="fb-up" class="button is-small is-hidden" title="Recognized correctly">👍</button>
             <button id="fb-down" class="button is-small is-hidden" title="Wrong card: save a snapshot of this camera as a test case">👎</button>
-            <button id="fb-fix" class="button is-small is-hidden" title="Pick the right card">Fix card</button>
+            <button id="fb-fix" class="button is-small is-warning is-rounded fb-wrong is-hidden" title="Pick the right card — it becomes a test case">Wrong card?</button>
             <span id="fb-status" class="pt-muted is-size-7"></span>
-          </div>
-          <div id="fix-panel" class="fix-panel is-hidden mt-2">
-            <p class="is-size-7 pt-muted">Which card is it? Pick a match or search.</p>
-            <div id="fix-cands" class="fix-cands"></div>
-            <input id="fix-search" class="input is-small mt-2" placeholder="Search the right card…" autocomplete="off">
-            <ul id="fix-results" class="fix-results mt-1"></ul>
           </div>
           <div id="preview-alts" class="is-flex mt-2" style="gap:6px;flex-wrap:wrap"></div>
         </div>
@@ -181,5 +176,21 @@
   <div id="toast" class="pt-panel p-3 is-hidden" style="position:fixed;bottom:84px;left:50%;transform:translateX(-50%);z-index:60"></div>
 
   <script type="module" src="/js/room.js"></script>
+  <div id="fix-panel" class="fix-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="fix-title">
+    <div class="fix-backdrop" data-fix-close></div>
+    <div class="fix-sheet">
+      <div class="fix-head">
+        <h3 id="fix-title">Select the correct card</h3>
+        <button class="button is-small is-rounded fix-close" data-fix-close>Close</button>
+      </div>
+      <div class="control has-icons-left">
+        <input id="fix-search" class="input is-medium" placeholder="Search any card name…" autocomplete="off">
+        <span class="icon is-left"><i data-lucide="search"></i></span>
+      </div>
+      <div id="fix-results" class="fix-grid"></div>
+      <p class="fix-divider"><span>or pick from the camera's best guesses</span></p>
+      <div id="fix-cands" class="fix-grid"></div>
+    </div>
+  </div>
 </body>
 </html>
