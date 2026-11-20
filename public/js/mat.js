@@ -69,6 +69,14 @@ export function clearMat() {
   try { localStorage.removeItem(LS_KEY); } catch {}
 }
 
+const SPOT_KEY = 'pit:pitchspot';
+/** Stored pitch-pile point in normalized video coords, or null. @returns {[number,number]|null} */
+export function loadPitchSpot() {
+  try { const p = JSON.parse(localStorage.getItem(SPOT_KEY) || 'null'); return Array.isArray(p) && p.length === 2 ? p : null; } catch { return null; }
+}
+export function savePitchSpot(p) { try { localStorage.setItem(SPOT_KEY, JSON.stringify(p)); } catch {} }
+export function clearPitchSpot() { try { localStorage.removeItem(SPOT_KEY); } catch {} }
+
 /**
  * Map a normalized mat zone rect to normalized VIDEO coords via linear map
  * p = tl + (br - tl) * (u, v), then min/max so it works when the mat is upside down.
@@ -305,6 +313,64 @@ export function calibrate(tileEl, { isRotated, onDone, onCancel }) {
 }
 
 /**
+ * Interactive single-click point picker.
+ * @param {HTMLElement} tileEl
+ * @param {{isRotated: () => boolean, prompt?: string, onDone?: ([number,number])=>void, onCancel?: ()=>void}} opts
+ * @returns {() => void} cancel function
+ */
+export function pickPoint(tileEl, { isRotated, prompt, onDone, onCancel }) {
+  const banner = document.createElement('div');
+  banner.className = 'calib-banner';
+  Object.assign(banner.style, {
+    position: 'absolute', top: '12px', left: '50%', transform: 'translateX(-50%)',
+    zIndex: '5', padding: '10px 16px', borderRadius: '8px',
+    background: 'rgba(17,24,39,.9)', color: '#fff', fontSize: '13px',
+    fontFamily: 'system-ui, sans-serif', textAlign: 'center', pointerEvents: 'none',
+    boxShadow: '0 4px 16px rgba(0,0,0,.4)', maxWidth: '80%',
+  });
+  const stepEl = document.createElement('div');
+  banner.appendChild(stepEl);
+  tileEl.appendChild(banner);
+
+  let done = false;
+  stepEl.textContent = prompt || 'Click the centre of your pitch pile (Esc to cancel)';
+
+  const video = tileEl.querySelector('video');
+
+  function onClick(e) {
+    if (done || !video) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const vw = video.videoWidth || 0;
+    const vh = video.videoHeight || 0;
+    const p = clientToVideoNorm(tileEl, vw, vh, isRotated(), e.clientX, e.clientY);
+    if (!p) return;
+    done = true;
+    cleanup();
+    if (onDone) onDone([Math.max(0, Math.min(1, p[0])), Math.max(0, Math.min(1, p[1]))]);
+  }
+
+  function onKey(e) {
+    if (e.key === 'Escape' && !done) {
+      done = true;
+      cleanup();
+      if (onCancel) onCancel();
+    }
+  }
+
+  video.addEventListener('click', onClick, true);
+  document.addEventListener('keydown', onKey);
+
+  function cleanup() {
+    video.removeEventListener('click', onClick, true);
+    document.removeEventListener('keydown', onKey);
+    if (banner.parentNode) banner.parentNode.removeChild(banner);
+  }
+
+  return () => { if (!done) { done = true; cleanup(); if (onCancel) onCancel(); } };
+}
+
+/**
  * Pure function implementing the pitch stack rules.
  * @param {Array<{key:string, name:string, pitch:number}>} stack
  * @param {string|{key:string, name:string, pitch:number}} obs - 'empty' or observation object
@@ -359,6 +425,7 @@ export class ZoneTracker {
     this.onState = onState;
     this.intervalMs = intervalMs;
     this.mat = null;
+    this.pitchSpot = null;
     this.active = false;
     this.timer = null;
     this.busy = false;
@@ -381,6 +448,9 @@ export class ZoneTracker {
 
   /** Set the mat calibration. @param {{tl:[number,number],br:[number,number]}} mat */
   setMat(mat) { this.mat = mat; }
+
+  /** Pitch pile point when the mat is not calibrated. @param {[number,number]|null} p */
+  setPitchSpot(p) { this.pitchSpot = p; }
 
   /** Start/stop the watch loop. */
   setActive(bool) {
@@ -417,9 +487,9 @@ export class ZoneTracker {
     if (!this.active || this.busy) return;
     this.busy = true;
     try {
-      if (this.mat) {
-        // --- Pitch zone: recognize top card ---
-        const [nx, ny] = zoneCenter(this.mat, 'pitch');
+      if (this.mat || this.pitchSpot) {
+        // --- Pitch zone: recognize top card (calibrated mat zone, else the tapped pitch spot) ---
+        const [nx, ny] = this.mat ? zoneCenter(this.mat, 'pitch') : this.pitchSpot;
         const r = await this.recognize(nx, ny);
 
         let pitchObs;
@@ -451,8 +521,7 @@ export class ZoneTracker {
         }
 
         // --- Combat chain: scan all cards ---
-        const combatRect = zoneToVideo(this.mat, ZONES.combat);
-        const s = await this.scan(combatRect);
+        const s = this.mat ? await this.scan(zoneToVideo(this.mat, ZONES.combat)) : null;
 
         let chainEntries = [];
         if (s && s.cards) {

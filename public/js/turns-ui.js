@@ -1,5 +1,5 @@
 import { escapeHtml } from './api.js';
-import { loadMat, MatOverlay, calibrate, ZoneTracker, zoneToVideo, ZONES } from './mat.js';
+import { loadMat, MatOverlay, calibrate, ZoneTracker, zoneToVideo, ZONES, loadPitchSpot, savePitchSpot, pickPoint } from './mat.js';
 
 export class TurnsUI {
   constructor({ S, act, toast, recognizeSelf, scanSelf, cards }) {
@@ -9,6 +9,7 @@ export class TurnsUI {
     this.recognizeSelf = recognizeSelf;
     this.cards = cards;
     this.mat = loadMat();
+    this.pitchSpot = loadPitchSpot();
     this.autoPitch = true;
     try {
       this.autoPitch = localStorage.getItem('pit:autopitch') !== '0';
@@ -58,6 +59,13 @@ export class TurnsUI {
       btnCalibrate.className = 'button is-small btn-ghost';
       btnCalibrate.innerHTML = `<i data-lucide="scan"></i> Calibrate mat`;
       frag.appendChild(btnCalibrate);
+
+      const btnPitchSpot = document.createElement('button');
+      btnPitchSpot.id = 'btn-pitchspot';
+      btnPitchSpot.className = 'button is-small btn-ghost';
+      btnPitchSpot.innerHTML = `<i data-lucide="crosshair"></i> Set pitch spot`;
+      btnPitchSpot.title = 'Tap your pitch pile once so pitched cards are counted (no mat calibration needed)';
+      frag.appendChild(btnPitchSpot);
 
       const label = document.createElement('label');
       label.className = 'pt-chip';
@@ -126,6 +134,25 @@ export class TurnsUI {
         } catch (err) {
           this.toast(err.message || 'Failed to end turn');
         }
+      });
+    }
+
+    const btnSpot = document.getElementById('btn-pitchspot');
+    if (btnSpot) {
+      btnSpot.addEventListener('click', () => {
+        const tile = document.querySelector(`.tile[data-pid="${this.S.you.pid}"]`);
+        if (!tile) { this.toast('Your tile not found'); return; }
+        pickPoint(tile, {
+          isRotated: () => this.isRotated(this.S.you.pid),
+          onDone: (p) => {
+            this.pitchSpot = p;
+            savePitchSpot(p);
+            this.watcher.setPitchSpot(p);
+            this.render();
+            this.toast('Pitch spot set — cards you pitch there are counted on your turn');
+          },
+          onCancel: () => this.toast('Cancelled'),
+        });
       });
     }
 
@@ -210,7 +237,9 @@ export class TurnsUI {
         const currentName = this._nameFor(turn.current);
         const youSuffix = turn.current === me ? ' (you)' : '';
         const dirIcon = turn.dir === 1 ? '↻' : '↺';
-        banner.textContent = `Turn ${turn.n} · ${currentName}${youSuffix} ${dirIcon}`;
+        const cur = S.seats?.find(s => s.pid === turn.current);
+        const avail = cur?.pitch?.avail ?? 0;
+        banner.innerHTML = `Turn ${turn.n} · ${escapeBanner(currentName)}${youSuffix} ${dirIcon} <span class="banner-avail" title="Resources available to the active player">⚡ ${avail}</span>`;
         banner.classList.remove('is-hidden');
       } else {
         banner.classList.add('is-hidden');
@@ -242,6 +271,8 @@ export class TurnsUI {
     if (btnCalibrate) {
       btnCalibrate.style.display = isSpectator ? 'none' : '';
     }
+    const btnSpot = document.getElementById('btn-pitchspot');
+    if (btnSpot) btnSpot.style.display = isSpectator ? 'none' : '';
     const chkAutoPitch = document.getElementById('chk-autopitch');
     if (chkAutoPitch) {
       const parentLabel = chkAutoPitch.closest('label');
@@ -298,8 +329,9 @@ export class TurnsUI {
     }
 
     // Watcher
-    const active = this.autoPitch && this.mat && turn && turn.current === me && S.you?.role === 'player';
+    const active = this.autoPitch && (this.mat || this.pitchSpot) && turn && turn.current === me && S.you?.role === 'player';
     this.watcher.setMat(this.mat);
+    this.watcher.setPitchSpot(this.pitchSpot);
     this.watcher.setActive(active);
 
     if (turn && turn.current === me && this._lastTurnN !== turn.n) {
@@ -353,4 +385,9 @@ export class TurnsUI {
   destroy() {
     this.watcher.stop();
   }
+}
+
+/** Minimal HTML escape for the banner name. */
+function escapeBanner(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
