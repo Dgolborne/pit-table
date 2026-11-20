@@ -941,3 +941,7 @@ select {
   .tile-pitch .pitch-detail { display: none; }
   .tile-pitch .pitch-btn { width: 28px; height: 28px; }
 }
+@media (max-width: 768px) {
+  .room .topbar { flex-wrap: wrap; row-gap: 6px; }
+  #turn-banner:not(.is-hidden) { order: 10; width: 100%; justify-content: center; }
+}

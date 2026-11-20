@@ -10,6 +10,7 @@ import { loadModel, CANON_W, CANON_H } from '../public/js/featurize.js';
 import { CardIndex, recognizeAt, confidence } from '../public/js/match.js';
 import { detectBoxes, pickBox } from '../public/js/card-boxes.js';
 import { sleeveCard, lighting, glare, randomQuad } from './lib/augment.mjs';
+import { loadRealBackgrounds, cloneBackground, relightCard, webcamDegrade } from './lib/real-scene.mjs';
 
 const __filename = url.fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -34,6 +35,7 @@ function parseArgs(argv) {
     else if (a === '--distractors') args.distractors = parseInt(argv[++i], 10);
     else if (a === '--save-fails') args.saveFails = argv[++i];
     else if (a === '--hard') args.hard = true;
+    else if (a === '--real') args.real = argv[++i];
     else if (a === '--norm') args.norm = true;
     else if (a === '--oracle-quad') args.oracleQuad = true;
     else if (a === '--yolo') args.yolo = argv[++i];
@@ -81,6 +83,7 @@ const model = await loadModel(T);
 
 // Scene dimensions
 const SW = 1280, SH = 720;
+const realBgs = args.real ? await loadRealBackgrounds(path.resolve(ROOT, args.real), SW, SH) : null;
 
 function buildPlaymat() {
   const baseR = randInt(30, 120), baseG = randInt(30, 120), baseB = randInt(30, 120);
@@ -201,10 +204,11 @@ async function main() {
     const truthPitch = cards[cardIndex].pitch;
 
     // 2. Build playmat scene
-    const sceneData = buildPlaymat();
+    const bg = realBgs ? realBgs[randInt(0, realBgs.length - 1)] : null;
+    const sceneData = bg ? cloneBackground(bg, rng) : buildPlaymat();
 
     // 3. Card dimensions and placement
-    const cw = rand(150, 230);
+    const cw = bg ? rand(75, 135) : rand(150, 230);
     const ch = cw * 88 / 63;
     const margin = 20;
     const cx = rand(margin + cw / 2, SW - margin - cw / 2);
@@ -228,10 +232,11 @@ async function main() {
     } else {
       targetCorners = computeCorners(cx, cy, cw, ch, angle);
     }
+    if (bg) targetImg = relightCard(targetImg, bg.profile, cx, cy, rng);
     pasteCard(sceneData, targetImg, targetCorners);
 
     // Distractors
-    const distractorPositions = placeDistractors(cx, cy, ch, K);
+    const distractorPositions = bg ? null : placeDistractors(cx, cy, ch, K);
     if (distractorPositions) {
       for (const [dcx, dcy] of distractorPositions) {
         let dr;
@@ -248,41 +253,49 @@ async function main() {
     }
 
     // 4. Degrade
-    const brightness = rand(0.75, 1.2);
-    const contrast = rand(0.85, 1.15);
-    const sigma = rand(0.4, 1.4);
+    let degradedData;
+    if (bg) {
+      // Real scene: optional sleeve/light glare, then phone/webcam stream softness, downscale, JPEG and noise.
+      const glared = rng() < 0.35 ? glare({ data: sceneData, width: SW, height: SH }, rng).data : sceneData;
+      degradedData = (await webcamDegrade(glared, SW, SH, rng)).data;
+    } else {
+      const brightness = rand(0.75, 1.2);
+      const contrast = rand(0.85, 1.15);
+      const sigma = rand(0.4, 1.4);
 
-    // Apply brightness/contrast to sceneData
-    for (let i = 0; i < sceneData.length; i += 4) {
-      for (let c = 0; c < 3; c++) {
-        let v = sceneData[i + c];
-        v = (v - 128) * contrast + 128;
-        v *= brightness;
-        sceneData[i + c] = Math.max(0, Math.min(255, v));
+      // Apply brightness/contrast to sceneData
+      for (let i = 0; i < sceneData.length; i += 4) {
+        for (let c = 0; c < 3; c++) {
+          let v = sceneData[i + c];
+          v = (v - 128) * contrast + 128;
+          v *= brightness;
+          sceneData[i + c] = Math.max(0, Math.min(255, v));
+        }
       }
+
+      // Hard mode: realistic lighting (temperature, gamma, exposure, uneven light, noise) + specular glare.
+      let finalScene = sceneData;
+      if (args.hard) {
+        const lit = glare(lighting({ data: sceneData, width: SW, height: SH }, rng), rng);
+        finalScene = lit.data;
+      }
+
+      // Gaussian blur via cv
+      const srcMat = new cv.Mat(SH, SW, cv.CV_8UC4);
+      srcMat.data.set(finalScene);
+      const ksize = 0; // auto
+      cv.GaussianBlur(srcMat, srcMat, new cv.Size(ksize, ksize), sigma, sigma, cv.BORDER_DEFAULT);
+
+      // JPEG roundtrip via sharp
+      const jpg = await sharp(Buffer.from(srcMat.data), { raw: { width: SW, height: SH, channels: 4 } })
+        .jpeg({ quality: randInt(55, 80) })
+        .toBuffer();
+      const jpegBuf = await sharp(jpg).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+
+      degradedData = new Uint8ClampedArray(jpegBuf.data.buffer, jpegBuf.data.byteOffset, jpegBuf.data.length);
+      srcMat.delete();
+
     }
-
-    // Hard mode: realistic lighting (temperature, gamma, exposure, uneven light, noise) + specular glare.
-    let finalScene = sceneData;
-    if (args.hard) {
-      const lit = glare(lighting({ data: sceneData, width: SW, height: SH }, rng), rng);
-      finalScene = lit.data;
-    }
-
-    // Gaussian blur via cv
-    const srcMat = new cv.Mat(SH, SW, cv.CV_8UC4);
-    srcMat.data.set(finalScene);
-    const ksize = 0; // auto
-    cv.GaussianBlur(srcMat, srcMat, new cv.Size(ksize, ksize), sigma, sigma, cv.BORDER_DEFAULT);
-
-    // JPEG roundtrip via sharp
-    const jpg = await sharp(Buffer.from(srcMat.data), { raw: { width: SW, height: SH, channels: 4 } })
-      .jpeg({ quality: randInt(55, 80) })
-      .toBuffer();
-    const jpegBuf = await sharp(jpg).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-
-    const degradedData = new Uint8ClampedArray(jpegBuf.data.buffer, jpegBuf.data.byteOffset, jpegBuf.data.length);
-    srcMat.delete();
 
     // 5. Point
     const px = cx + rand(-0.2 * cw, 0.2 * cw);
@@ -305,6 +318,7 @@ async function main() {
     results.push({
       s,
       sleeved,
+      bg: bg ? bg.name : null,
       top1: top1Correct,
       top5: top5Correct,
       cornerErr: Math.max(...targetCorners.map(t => Math.min(...res.det.quad.map(q => Math.hypot(q[0] - t[0], q[1] - t[1]))))) / (args.hard ? detW : cw),
@@ -344,6 +358,8 @@ async function main() {
   const summary = {
     n,
     hard: !!args.hard,
+    real: args.real || null,
+    byBg: realBgs ? Object.fromEntries(realBgs.map(b => [b.name, sub(r => r.bg === b.name)])) : undefined,
     sleeved: sub(r => r.sleeved),
     unsleeved: sub(r => !r.sleeved),
     top1: top1Count / n,
