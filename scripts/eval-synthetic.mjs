@@ -328,6 +328,7 @@ async function main() {
       pitchMatchOk,
       pitchCombOk,
       method: res.det.method,
+      areaRatio: polyArea(res.det.quad) / polyArea(targetCorners),
       ms: res.ms,
       conf: confidence(res.results),
       truthName,
@@ -377,6 +378,7 @@ async function main() {
     meanConfCorrect,
     meanConfWrong,
     cornerErr: Object.fromEntries([['hit', results.filter(r => r.top1)], ['miss', results.filter(r => !r.top1)]].map(([k, rs]) => [k, [0.03, 0.06, 0.1, 9].map(t => rs.filter(r => r.cornerErr < t).length)]))   ,
+    detMiss: (() => { const rs = results.filter(r => !r.top1); const b = { box: 0, lt060: 0, lt085: 0, ok: 0, gt120: 0 }; for (const r of rs) { if (r.method === 'box') b.box++; else if (r.areaRatio < 0.6) b.lt060++; else if (r.areaRatio < 0.85) b.lt085++; else if (r.areaRatio <= 1.2) b.ok++; else b.gt120++; } return b; })(),
     inTopK: Object.fromEntries([2, 5, 10, 20, 50].map(k => [k, results.filter(r => r.rank >= 0 && r.rank < k).length / n])),
   };
 
@@ -406,5 +408,7 @@ async function main() {
     }
   }
 }
+
+function polyArea(q) { let a = 0; for (let i = 0; i < q.length; i++) { const [x1, y1] = q[i], [x2, y2] = q[(i + 1) % q.length]; a += x1 * y2 - x2 * y1; } return Math.abs(a) / 2; }
 
 main().catch(err => { console.error(typeof err === 'number' ? cv.exceptionFromPtr(err).msg : err); process.exit(1); });
