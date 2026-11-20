@@ -1,6 +1,6 @@
 import { initMobileNav } from './mobile-nav.js';
 import { createOrientedStream, autoRotation } from './cam-orient.js';
-import { api, ApiError, me, setName, getToken, setToken, clearToken, loadCards, escapeHtml } from './api.js';
+import { api, ApiError, me, setName, getToken, setToken, clearToken, loadCards, escapeHtml, cardImg } from './api.js';
 import { Mesh } from './rtc.js';
 import { CardUI } from './cards-ui.js';
 import { TurnsUI } from './turns-ui.js';
@@ -332,7 +332,7 @@ function tileTopHtml(seat, self) {
 function heroStripHtml(seat, self) {
   const isSpec = S.you?.role === 'spectator';
   if (seat.hero) {
-    const img = seat.hero.img ? `<img class="hero-thumb" src="${escapeHtml(seat.hero.img)}" alt="">` : '';
+    const img = seat.hero.img ? `<img class="hero-thumb" src="${cardImg(seat.hero.img)}" alt="">` : '';
     return `<span class="hero-chip${self && !isSpec ? ' is-mine' : ''}" title="${self ? 'Change hero' : escapeHtml(seat.hero.name)}">${img}<span class="hero-name">${escapeHtml(seat.hero.name)}</span></span>`;
   }
   return self && !isSpec ? `<button class="hero-chip hero-choose" title="Pick your hero">Choose hero</button>` : `<span class="hero-none">No hero yet</span>`;

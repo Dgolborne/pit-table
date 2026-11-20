@@ -991,7 +991,7 @@ html.fix-open { overflow: hidden; }
 #tiles.has-focus .tile:not(.is-focus) .tile-life { top: 6px; left: 6px; bottom: auto; padding: 3px 8px; grid-template-areas: "v v"; display: grid; }
 #tiles.has-focus .tile:not(.is-focus) .life-value { font-size: 1.5rem; min-width: 0; }
 #tiles.has-focus .tile:not(.is-focus) .tile-hero { min-height: 26px; padding: 2px 44px 2px 8px; font-size: .72rem; }
-#tiles.has-focus .tile:not(.is-focus) .tile-focus { bottom: 32px; width: 32px; height: 32px; }
+#tiles.has-focus .tile:not(.is-focus) .tile-focus { bottom: 30px; width: 36px; height: 36px; }
 @media (min-width: 769px) {
   /* Spotlight: other players in a column on the LEFT, the watched player large on the right. */
   #tiles.has-focus { grid-template-columns: clamp(180px, 22%, 300px) minmax(0, 1fr); }
@@ -1024,6 +1024,7 @@ html.fix-open { overflow: hidden; }
     border-left: 1px solid var(--line); box-shadow: -12px 0 40px rgba(0,0,0,.45); padding: 10px; gap: 10px; }
   .room #sidebar [data-mpanel] { display: block !important; }
   .room.drawer-open #sidebar { transform: none; }
+  .room #sidebar { max-height: none !important; grid-row: auto; }
   .room > #controls { display: none !important; }
   #sidebar #controls { display: flex !important; flex-wrap: wrap; gap: 8px; padding: 6px 0 0; border: 0; background: none; }
   #sidebar #controls .ctrl, #sidebar #controls .button { min-height: 40px; }
