@@ -19,6 +19,30 @@ window.__pit = S; // debug/test hook
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 
+/** Ask before sending a still of our camera to the server (someone flagged a wrong card on our tile). One prompt at a time; 20 s timeout = no. */
+let _sharePrompt = null;
+function askShareFrame(pid) {
+  if (_sharePrompt) return Promise.resolve(false);
+  const who = S.seats?.find((s) => s.pid === pid)?.name || S.spectators?.find((s) => s.pid === pid)?.name || 'Another player';
+  return (_sharePrompt = new Promise((resolve) => {
+    const box = document.createElement('div');
+    box.className = 'notification is-warning share-ask';
+    box.setAttribute('role', 'alertdialog');
+    const p = document.createElement('p');
+    p.textContent = `${who} marked a card on your camera as wrong. Send one still of your camera to help fix recognition? It is kept for 60 days.`;
+    const row = document.createElement('div');
+    row.className = 'buttons mt-2';
+    const yes = document.createElement('button'); yes.className = 'button is-small is-dark share-yes'; yes.textContent = 'Send still';
+    const no = document.createElement('button'); no.className = 'button is-small share-no'; no.textContent = 'No';
+    row.append(yes, no); box.append(p, row);
+    document.body.appendChild(box);
+    const done = (v) => { clearTimeout(t); box.remove(); _sharePrompt = null; resolve(v); };
+    const t = setTimeout(() => done(false), 20000);
+    yes.onclick = () => done(true);
+    no.onclick = () => done(false);
+  }));
+}
+
 function toast(msg) {
   const t = $('#toast');
   if (!t) return;
@@ -61,7 +85,7 @@ async function boot() {
   try { await enterRoom(); }
   catch (e) {
     if (e instanceof ApiError && (e.status === 401 || e.status === 404)) {
-      clearToken(S.id); showJoinPanel();
+      S.prevToken = getToken(S.id); clearToken(S.id); showJoinPanel(); // keep it: proves this pid is ours on rejoin
     } else toast(e.message);
   }
 }
@@ -97,6 +121,8 @@ async function doJoin(as) {
   const name = $('#jp-name').value.trim();
   if (!name) { toast('Enter your name'); return; }
   const body = { pid: me().pid, name, as };
+  const proof = getToken(S.id) || S.prevToken;
+  if (proof) body.token = proof;
   if ($('#jp-password-field').classList.contains('is-hidden') === false && $('#jp-password').value) {
     body.password = $('#jp-password').value;
   }
@@ -111,6 +137,8 @@ async function doJoin(as) {
     const msg = e.code === 'bad_password' ? 'Wrong password'
       : e.code === 'full' ? 'Table is full — you can spectate'
       : e.code === 'forbidden' ? 'Spectating is disabled'
+      : e.code === 'pid_taken' ? 'You are already at this table in another browser or tab'
+      : e.code === 'rate_limited' ? 'Too many tries — wait a few minutes'
       : e.message;
     $('#jp-error').textContent = msg;
   }
@@ -141,6 +169,7 @@ async function enterRoom() {
     isRotated: (pid) => S.rotated.has(pid),
     onHeroPick: setHero,
     submitFeedback: (body) => api('POST', `/api/games/${S.id}/feedback`, body, S.token),
+    askShare: (pid) => askShareFrame(pid),
     toast,
   });
   S.cardUI.bindSearch();

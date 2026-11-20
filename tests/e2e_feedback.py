@@ -209,6 +209,13 @@ async def main():
             # 2. Bob clicks #fb-down and waits for "saved" in #fb-status
             if checks.get("buttonsShownOnPin"):
                 await pB.locator("#fb-down").click()
+                # Alice (card owner) must be asked before her camera still is uploaded.
+                try:
+                    await wait_for(pA, lambda: pA.evaluate("() => !!document.querySelector('.share-ask .share-yes')"), timeout_s=20, poll_s=0.3)
+                    checks["ownerAskedToShare"] = True
+                    await pA.locator(".share-ask .share-yes").click()
+                except TimeoutError:
+                    checks["ownerAskedToShare"] = False
 
             async def down_saved_pred():
                 el = pB.locator("#fb-status")

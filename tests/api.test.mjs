@@ -120,17 +120,19 @@ test(`three more players join ${runId}`, async () => {
     { pid: (p4Pid = pid()), name: 'P4' },
   ];
   const seats = [];
+  const firstTokens = [];
   for (const j of joins) {
     const r = await api('POST', `/api/games/${gameId}/join`, { ...j, password: 'hunter2', as: 'player' });
     assert.equal(r.status, 200);
     assert.equal(r.json.role, 'player');
     assert.ok(Number.isInteger(r.json.seat));
     seats.push(r.json.seat);
+    firstTokens.push(r.json.token);
   }
   const [t2, t3, t4] = await Promise.all([
-    api('POST', `/api/games/${gameId}/join`, { pid: p2Pid, name: 'P2', password: 'hunter2', as: 'player' }),
-    api('POST', `/api/games/${gameId}/join`, { pid: p3Pid, name: 'P3', password: 'hunter2', as: 'player' }),
-    api('POST', `/api/games/${gameId}/join`, { pid: p4Pid, name: 'P4', password: 'hunter2', as: 'player' }),
+    api('POST', `/api/games/${gameId}/join`, { pid: p2Pid, name: 'P2', password: 'hunter2', as: 'player', token: firstTokens[0] }),
+    api('POST', `/api/games/${gameId}/join`, { pid: p3Pid, name: 'P3', password: 'hunter2', as: 'player', token: firstTokens[1] }),
+    api('POST', `/api/games/${gameId}/join`, { pid: p4Pid, name: 'P4', password: 'hunter2', as: 'player', token: firstTokens[2] }),
   ]);
   // re-join returns same seat; capture tokens
   p2Token = t2.json.token; p2Seat = t2.json.seat;
@@ -155,9 +157,20 @@ test(`fifth player full; spectator ok ${runId}`, async () => {
 });
 
 test(`rejoin by player 2 same seat ${runId}`, async () => {
-  const r = await api('POST', `/api/games/${gameId}/join`, { pid: p2Pid, name: 'P2', password: 'hunter2', as: 'player' });
+  const r = await api('POST', `/api/games/${gameId}/join`, { pid: p2Pid, name: 'P2', password: 'hunter2', as: 'player', token: p2Token });
   assert.equal(r.status, 200);
   assert.equal(r.json.seat, p2Seat);
+});
+
+test(`security: seated pid cannot be reused without its token ${runId}`, async () => {
+  // Every player can read other players' pids from /state, so the pid alone must not grant the seat.
+  const noProof = await api('POST', `/api/games/${gameId}/join`, { pid: p2Pid, name: 'Evil', password: 'hunter2', as: 'player' });
+  assert.equal(noProof.status, 403);
+  assert.equal(noProof.json.error, 'pid_taken');
+  const asSpec = await api('POST', `/api/games/${gameId}/join`, { pid: p2Pid, name: 'Evil', password: 'hunter2', as: 'spectator' });
+  assert.equal(asSpec.status, 403);
+  const wrongTok = await api('POST', `/api/games/${gameId}/join`, { pid: p2Pid, name: 'Evil', password: 'hunter2', as: 'player', token: specToken });
+  assert.equal(wrongTok.status, 403);
 });
 
 test(`state with host token ${runId}`, async () => {
@@ -272,6 +285,11 @@ test(`leave and rejoin seat ${runId}`, async () => {
 
   let st = await api('GET', `/api/games/${gameId}/state`, undefined, hostToken);
   assert.equal(st.json.seats.length, 3);
+
+  // A token outlives leaving: the left player must lose state, heartbeat and signaling access.
+  assert.equal((await api('GET', `/api/games/${gameId}/state`, undefined, p3Token)).status, 401);
+  assert.equal((await api('POST', `/api/games/${gameId}/heartbeat`, {}, p3Token)).status, 401);
+  assert.equal((await api('POST', `/api/games/${gameId}/signal`, { to: p2Pid, data: { type: 'hello' } }, p3Token)).status, 401);
 
   const rejoin = await api('POST', `/api/games/${gameId}/join`, { pid: pid(), name: 'NewP', password: 'hunter2', as: 'player' });
   assert.equal(rejoin.status, 200);

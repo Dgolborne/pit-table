@@ -1034,3 +1034,6 @@ html.fix-open { overflow: hidden; }
   .tile-life .life-value { font-size: 1.8rem; }
   .tile-life .life-minus, .tile-life .life-plus { height: 26px; }
 }
+/* Ask-before-sharing prompt for camera stills */
+.share-ask { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 60; max-width: min(420px, calc(100vw - 32px)); box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+.share-ask .button { min-height: 36px; }

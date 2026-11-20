@@ -1,5 +1,5 @@
 // public/js/lobby.js
-import { api, ApiError, me, setName, setToken, FORMATS, LANGUAGES, escapeHtml, timeAgo, cardImg } from './api.js';
+import { api, ApiError, me, setName, setToken, getToken, FORMATS, LANGUAGES, escapeHtml, timeAgo, cardImg } from './api.js';
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -325,6 +325,7 @@ async function doJoin(id, as, password) {
       name: me().name,
       password,
       as,
+      token: getToken(id) || undefined,
     });
     setToken(id, res.token);
     location.href = '/game/' + id + (as === 'spectator' ? '?spectate=1' : '');

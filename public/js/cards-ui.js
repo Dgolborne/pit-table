@@ -2,7 +2,7 @@
 import { cardImg, searchCards, escapeHtml, pitchClass } from './api.js';
 
 export class CardUI {
-  constructor({ cards, selfPid, sendData, getVideo, isRotated, onHeroPick, submitFeedback, toast }) {
+  constructor({ cards, selfPid, sendData, getVideo, isRotated, onHeroPick, submitFeedback, askShare, toast }) {
     this.cards = cards;
     this.selfPid = selfPid;
     this.sendData = sendData;
@@ -28,6 +28,7 @@ export class CardUI {
     this.stillTimer = null;
     this._searchDebounce = null;
     this.submitFeedback = submitFeedback;
+    this.askShare = askShare;
     this.toast = toast;
     this.lastPin = null;
   }
@@ -225,6 +226,8 @@ export class CardUI {
       const cb = this.pendingReplies.get(msg.id);
       if (cb) { this.pendingReplies.delete(msg.id); cb(msg.r); }
     } else if (msg.t === 'snap-req' && typeof msg.rid === 'string' && /^[a-z0-9]{12}$/.test(msg.rid)) {
+      // Never upload our camera silently: the owner confirms each request.
+      if (!this.askShare || !(await this.askShare(pid))) return;
       const frame = this.grabFrame(this.getVideo(this.selfPid), 1920);
       if (frame && this.submitFeedback) {
         this.submitFeedback({ rid: msg.rid, kind: 'frame', who: 'owner', frame }).catch(() => {});
