@@ -113,6 +113,7 @@ async def main():
                 localStorage.setItem(tokKey, token);
                 localStorage.setItem('pit:autopitch', '1');
                 localStorage.removeItem('pit:mat');
+                localStorage.removeItem('pit:pitchspot');
             }""",
             [pid, name, f"pit:tok:{game_id}", token],
         )
@@ -192,23 +193,44 @@ async def main():
             checks["myTurn"] = (current == pidA)
 
             # 3. calibrate
-            await pA.locator("#btn-calibrate").click()
-            p_tl = await point(pA, pidA, matTL[0], matTL[1])
-            if p_tl:
-                await pA.mouse.click(p_tl["x"], p_tl["y"])
-            p_br = await point(pA, pidA, matBR[0], matBR[1])
-            if p_br:
-                await pA.mouse.click(p_br["x"], p_br["y"])
+            spot_mode = os.environ.get("PITCH_SPOT") == "1"
+            if spot_mode:
+                await pA.locator("#btn-pitchspot").click()
+                nx = matTL[0] + (matBR[0] - matTL[0]) * 0.805
+                ny = matTL[1] + (matBR[1] - matTL[1]) * 0.552
+                p_ps = await point(pA, pidA, nx, ny)
+                if p_ps:
+                    await pA.mouse.click(p_ps["x"], p_ps["y"])
 
-            async def mat_set_pred():
-                val = await pA.evaluate("localStorage.getItem('pit:mat')")
-                return bool(val)
+                async def pitchspot_pred():
+                    val = await pA.evaluate("localStorage.getItem('pit:pitchspot')")
+                    return bool(val)
 
-            try:
-                await wait(mat_set_pred, timeout=10, poll=1)
-                checks["calibrate"] = True
-            except TimeoutError:
-                checks["calibrate"] = False
+                try:
+                    await wait(pitchspot_pred, timeout=10, poll=1)
+                    checks["calibrate"] = True
+                except TimeoutError:
+                    checks["calibrate"] = False
+
+                expected = [e for e in expected if e["used"] == 0]
+            else:
+                await pA.locator("#btn-calibrate").click()
+                p_tl = await point(pA, pidA, matTL[0], matTL[1])
+                if p_tl:
+                    await pA.mouse.click(p_tl["x"], p_tl["y"])
+                p_br = await point(pA, pidA, matBR[0], matBR[1])
+                if p_br:
+                    await pA.mouse.click(p_br["x"], p_br["y"])
+
+                async def mat_set_pred():
+                    val = await pA.evaluate("localStorage.getItem('pit:mat')")
+                    return bool(val)
+
+                try:
+                    await wait(mat_set_pred, timeout=10, poll=1)
+                    checks["calibrate"] = True
+                except TimeoutError:
+                    checks["calibrate"] = False
 
             # 4. sample timeline
             total_timeout = 2 * 5 * secs + 60
@@ -263,6 +285,8 @@ async def main():
             # 5. checks
             timeline_vals = [(g, u) for (g, u, _) in timeline]
             checks["sequence"] = is_subsequence(expected, timeline_vals)
+            if os.environ.get("PITCH_SPOT") == "1":
+                checks["usedStaysZero"] = all(u == 0 for (g, u, _) in timeline)
 
             no_negative = all((g - u) >= -5 for (g, u, _) in timeline)
             checks["noNegativeAvail"] = no_negative
