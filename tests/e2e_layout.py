@@ -180,20 +180,44 @@ async def main():
             checks["focusButtonsSized"] = False
             notes["focusButtonsSized"] = str(e)
 
+        # ---- 3a. Desktop default: spotlight on, others stacked left at 4:3 ----
+        tgt = pl
+        try:
+            cls0 = await desk.locator("#tiles").get_attribute("class") or ""
+            cur = await desk.evaluate("() => document.querySelector('#tiles .tile.is-focus')?.dataset.pid || null")
+            shapes = await desk.evaluate("() => [...document.querySelectorAll('#tiles.has-focus .tile[data-pid]:not(.is-focus)')].map(t => { const r = t.getBoundingClientRect(); return r.width / Math.max(1, r.height); })")
+            checks["deskDefaultSpotlight"] = "has-focus" in cls0 and cur is not None
+            checks["sideTilesNormalShape"] = len(shapes) >= 1 and all(1.2 <= s <= 1.45 for s in shapes)
+            notes["deskDefault"] = f"focus={cur} shapes={shapes}"
+            others = await desk.evaluate("() => [...document.querySelectorAll('#tiles .tile[data-pid]:not(.is-focus)')].map(t => t.dataset.pid)")
+            tgt = pl if pl in others else (others[0] if others else pl)
+            # click the body of a small tile: it becomes the large one
+            await desk.locator(f'.tile[data-pid="{tgt}"]').click(position={"x": 30, "y": 60})
+            await asyncio.sleep(0.5)
+            now = await desk.evaluate("() => document.querySelector('#tiles .tile.is-focus')?.dataset.pid || null")
+            checks["clickSmallTileFocuses"] = now == tgt
+            notes["clickSmallTileFocuses"] = f"tgt={tgt} now={now}"
+        except Exception as e:
+            checks["deskDefaultSpotlight"] = checks.get("deskDefaultSpotlight", False)
+            checks["sideTilesNormalShape"] = checks.get("sideTilesNormalShape", False)
+            checks["clickSmallTileFocuses"] = False
+            notes["deskDefault"] = str(e)
+
         # ---- 3. Desktop spotlight ----
         try:
-            await desk.locator(f'.tile[data-pid="{pl}"] .tile-focus').click()
-            await asyncio.sleep(0.5)
+            if await desk.evaluate("() => document.querySelector('#tiles .tile.is-focus')?.dataset.pid || null") != tgt:
+                await desk.locator(f'.tile[data-pid="{tgt}"] .tile-focus').click()
+                await asyncio.sleep(0.5)
 
             tiles_el = desk.locator("#tiles")
             has_focus = "has-focus" in (await tiles_el.get_attribute("class")) or False
 
-            focused_bb = await desk.locator(f'.tile[data-pid="{pl}"]').bounding_box()
+            focused_bb = await desk.locator(f'.tile[data-pid="{tgt}"]').bounding_box()
             other_boxes = []
             for i in range(await desk.locator(".tile[data-pid]").count()):
                 t = desk.locator(".tile[data-pid]").nth(i)
                 pid_attr = await t.get_attribute("data-pid")
-                if pid_attr == pl:
+                if pid_attr == tgt:
                     continue
                 bb = await t.bounding_box()
                 if bb:
@@ -227,14 +251,14 @@ async def main():
             tiles_el2 = desk.locator("#tiles")
             has_focus2 = "has-focus" in (await tiles_el2.get_attribute("class")) or False
             focus_pid = await desk.locator(".tile.is-focus").get_attribute("data-pid")
-            checks["focusPersistsReload"] = has_focus2 and focus_pid == pl
+            checks["focusPersistsReload"] = has_focus2 and focus_pid == tgt
         except Exception as e:
             checks["focusPersistsReload"] = False
             notes["focusPersistsReload"] = str(e)
 
         # deskUnfocus
         try:
-            await desk.locator(f'.tile[data-pid="{pl}"] .tile-focus').click()
+            await desk.locator(f'.tile[data-pid="{tgt}"] .tile-focus').click()
             await asyncio.sleep(0.5)
             tiles_el3 = desk.locator("#tiles")
             cls3 = await tiles_el3.get_attribute("class") or ""
