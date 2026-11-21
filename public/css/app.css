@@ -1216,3 +1216,10 @@ html.fix-open { overflow: hidden; }
 .dtp-mat { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #b8894f; background: var(--fm-bg); cursor: pointer; padding: 0; }
 .dtp-mat.is-on { box-shadow: 0 0 0 2px #f5c542; }
 @media (max-width: 768px) { .dtp-mat { width: 32px; height: 32px; } }
+
+
+/* Digital player + spotlight: give the large view real height above your own board */
+@media (min-width: 769px) {
+  .has-dtable .room:has(#tiles.has-focus) { grid-template-rows: auto minmax(58vh, 1fr) auto auto; }
+  .has-dtable #tiles.has-focus { min-height: 58vh; }
+}

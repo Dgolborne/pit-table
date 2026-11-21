@@ -490,13 +490,14 @@ function heroStripHtml(seat, self) {
 const COMPACT_MQ = matchMedia('(max-width: 768px), (max-height: 500px) and (orientation: landscape)');
 const LANDSCAPE_MQ = matchMedia('(max-height: 500px) and (orientation: landscape)');
 
-/** The tile to show large: the one the viewer picked, else the active player (or the first other player). Default on every screen. */
+/** The tile to show large: the one the viewer picked, else the active player if it is not you, else the first other player. Default on every screen. */
 function effectiveFocus(occupied) {
   if (S.focusPid === 'none') return null;
   const pids = occupied.map(t => t.dataset.pid);
   if (S.focusPid && pids.includes(S.focusPid)) return S.focusPid;
   if (pids.length < 2) return null;
-  if (S.turn?.current && pids.includes(S.turn.current)) return S.turn.current;
+  // Default large view: the active player, unless that is you (your own board/camera is already in front of you).
+  if (S.turn?.current && pids.includes(S.turn.current) && S.turn.current !== S.you?.pid) return S.turn.current;
   return pids.find(p => p !== S.you?.pid) || pids[0];
 }
 
