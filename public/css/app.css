@@ -1123,3 +1123,4 @@ html.fix-open { overflow: hidden; }
 .dtp-zone { min-height: 84px; }
 .dtp-hand { min-height: 100px; }
 .dtp-hand .dt-card { width: clamp(60px, 6.5vw, 96px); }
+.dt-mirror .dt-row { padding-right: 44px; }
