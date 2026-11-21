@@ -1,0 +1,38 @@
+Name: Armory Deck: Dr. Mortimer
+Hero: Dr. Mortimer, Blight of the Pits
+Format: Classic Constructed
+
+Arena cards
+2x Humour Plunge
+1x Isolation Vestment
+1x Plague Mask
+1x Second Salvos
+1x Surgical Gloves
+
+Deck cards
+3x Act on Intel: Whereabouts (red)
+3x Annihilate the Armed (red)
+2x Bloodrot Trap (red)
+3x Cut to the Chase (red)
+3x Escaped Subject (red)
+3x Eviscerate the Enervated (red)
+3x Excessive Bloodloss (red)
+2x Frailty Trap (red)
+2x Inertia Trap (red)
+3x Plunder the Poor (red)
+1x Seeker Kunai (red)
+3x Sneaking Rot (red)
+3x Viral Diffusion (red)
+3x Wound Extraction (red)
+2x Codex of Bloodrot (yellow)
+3x Pick Your Poison (yellow)
+1x Spreading Plague (yellow)
+3x Annihilate the Armed (blue)
+3x Languid Pace (blue)
+3x Seed Inertia (blue)
+3x Shred (blue)
+2x Under the Trap-Door (blue)
+3x Viral Sampling (blue)
+
+Made with love at the FaBrary
+See the full deck @ https://fabrary.net/decks/01M01B0MCJRZHMDRFZNBCT1B1J

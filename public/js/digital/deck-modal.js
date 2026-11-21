@@ -3,13 +3,35 @@
  * Browser ESM module that renders and manages the "Choose your deck" modal.
  */
 
-import { parseDeckText, resolveDeck, deckFromPrecon, deckSummary, classify, assignSlots } from './decks.js';
+import { parseDeckText, resolveDeck, deckFromPrecon, deckSummary, classify, loadoutOptions, defaultLoadout, applyLoadout } from './decks.js';
 import { escapeHtml } from '../api.js';
 
 /** @type {Promise<any[]>|null} Cached precons fetch result. */
 let _preconsCache = null;
 /** @type {((e: KeyboardEvent) => void)|null} Escape handler of the currently open modal. */
 let _keyHandler = null;
+
+const MY_DECKS_KEY = 'pit:dt:decks';
+const MAX_MY_DECKS = 20;
+
+function loadMyDecks() {
+  try {
+    const raw = localStorage.getItem(MY_DECKS_KEY);
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveMyDecks(list) {
+  try {
+    localStorage.setItem(MY_DECKS_KEY, JSON.stringify(list));
+  } catch (e) {
+    // ignore quota / privacy errors
+  }
+}
 
 /**
  * Opens (or reuses) the deck selection modal.
@@ -31,7 +53,7 @@ export function openDeckModal({ cards, onLoad, toast }) {
       <div class="modal-card dk-card">
         <header class="modal-card-head"><p class="modal-card-title">Choose your deck</p><button class="delete" aria-label="close" data-dk-close></button></header>
         <section class="modal-card-body">
-          <div class="tabs is-small"><ul><li class="is-active" data-dk-tab="precon"><a>Official precons</a></li><li data-dk-tab="paste"><a>Paste a list</a></li></ul></div>
+          <div class="tabs is-small"><ul><li class="is-active" data-dk-tab="precon"><a>Official precons</a></li><li data-dk-tab="paste"><a>Paste a list</a></li><li data-dk-tab="mydecks"><a>My decks</a></li></ul></div>
           <div data-dk-pane="precon">
             <input class="input is-small" id="dk-search" placeholder="Search hero or product…">
             <div id="dk-list" class="dk-list"></div>
@@ -39,6 +61,9 @@ export function openDeckModal({ cards, onLoad, toast }) {
           <div data-dk-pane="paste" class="is-hidden">
             <p class="help mb-2">Paste a deck list (Fabrary: Copy deck list). One card per line, e.g. <code>(3) Wrecker Romp (red)</code>.</p>
             <textarea class="textarea is-small" id="dk-text" rows="10" placeholder="Hero: Rhinar, Reckless Rampage&#10;(3) Wrecker Romp (red)"></textarea>
+          </div>
+          <div data-dk-pane="mydecks" class="is-hidden">
+            <div id="dk-mydecks-list" class="dk-list"></div>
           </div>
           <div id="dk-summary" class="dk-summary"></div>
         </section>
@@ -62,6 +87,7 @@ export function openDeckModal({ cards, onLoad, toast }) {
           pane.classList.toggle('is-hidden', pane.dataset.dkPane !== name);
         });
         clearPending();
+        if (name === 'mydecks') renderMyDecksList();
       });
     });
 
@@ -90,16 +116,73 @@ export function openDeckModal({ cards, onLoad, toast }) {
         return;
       }
       const heroCard = cards[pending.hero];
+      const slots = applyLoadout(pending.loadout, cards);
       const deckObj = {
         heroId: heroCard.id,
         life: heroCard.life ?? 20,
         intellect: heroCard.intellect ?? 4,
-        ...assignSlots(pending.weapons || [], pending.equipment || [], cards),
+        ...slots,
         deck: (pending.deck || []).map((i) => cards[i].id),
         label: pending.label,
       };
+
+      if (pending.fromPaste && pending.pasteText != null) {
+        const list = loadMyDecks();
+        const idx = list.findIndex((e) => e.name === pending.label);
+        const entry = { name: pending.label, text: pending.pasteText, at: Date.now() };
+        if (idx >= 0) list[idx] = entry; else list.unshift(entry);
+        while (list.length > MAX_MY_DECKS) list.pop();
+        saveMyDecks(list);
+      }
+
       closeModal();
       onLoad(deckObj);
+    });
+
+    // Loadout select delegation
+    modal.addEventListener('change', (e) => {
+      const sel = e.target;
+      if (!sel || !sel.hasAttribute('data-dk-slot')) return;
+      if (!pending || !pending.opts) return;
+      const key = sel.dataset.dkSlot;
+      const val = sel.value;
+      const pos = val === '' ? null : parseInt(val, 10);
+      pending.pos[key] = pos;
+      const source = (key === 'weapon1' || key === 'weapon2') ? pending.opts.weapons : pending.opts[key];
+      pending.loadout[key] = pos == null ? null : source[pos];
+    });
+
+    // My decks list delegation
+    modal.addEventListener('click', (e) => {
+      const delBtn = e.target.closest('[data-dk-del]');
+      if (delBtn) {
+        e.stopPropagation();
+        const idx = parseInt(delBtn.dataset.dkDel, 10);
+        const list = loadMyDecks();
+        if (idx >= 0 && idx < list.length) {
+          list.splice(idx, 1);
+          saveMyDecks(list);
+        }
+        renderMyDecksList();
+        return;
+      }
+      const itemBtn = e.target.closest('[data-dk-mydeck]');
+      if (itemBtn) {
+        const idx = parseInt(itemBtn.dataset.dkMydeck, 10);
+        const list = loadMyDecks();
+        const entry = list[idx];
+        if (!entry) return;
+        // Switch to paste tab and run paste handling
+        tabs.forEach((t) => t.classList.remove('is-active'));
+        const pasteTab = modal.querySelector('[data-dk-tab="paste"]');
+        if (pasteTab) pasteTab.classList.add('is-active');
+        modal.querySelectorAll('[data-dk-pane]').forEach((pane) => {
+          pane.classList.toggle('is-hidden', pane.dataset.dkPane !== 'paste');
+        });
+        const textArea = modal.querySelector('#dk-text');
+        if (textArea) textArea.value = entry.text;
+        handlePaste(entry.text);
+      }
     });
 
     // Escape key
@@ -120,7 +203,7 @@ export function openDeckModal({ cards, onLoad, toast }) {
     document.documentElement.classList.remove('is-clipped');
   }
 
-  /** @type {{hero:number|null,weapons:number[],equipment:number[],deck:number[],label:string}|null} */
+  /** @type {{hero:number|null,weapons:number[],equipment:number[],deck:number[],label:string,opts?:any,loadout?:any,pos?:any,fromPaste?:boolean,pasteText?:string}|null} */
   let pending = null;
 
   /** @returns {void} */
@@ -130,6 +213,21 @@ export function openDeckModal({ cards, onLoad, toast }) {
     modal.querySelector('#dk-load').disabled = true;
     const list = modal.querySelector('#dk-list');
     if (list) list.querySelectorAll('.is-selected').forEach((el) => el.classList.remove('is-selected'));
+  }
+
+  /** @returns {void} */
+  function renderMyDecksList() {
+    const listEl = modal.querySelector('#dk-mydecks-list');
+    if (!listEl) return;
+    const decks = loadMyDecks();
+    if (!decks.length) {
+      listEl.innerHTML = '<p class="help">No saved decks yet. Paste a list from Fabrary (Copy deck list) and load it once.</p>';
+      return;
+    }
+    listEl.innerHTML = decks.map((d, i) => {
+      const dateStr = d.at ? new Date(d.at).toLocaleDateString() : '';
+      return `<div class="dk-item" role="button" tabindex="0" data-dk-mydeck="${i}"><b>${escapeHtml(d.name)}</b><small>${escapeHtml(dateStr)}</small><button class="delete is-small" data-dk-del="${i}" aria-label="Delete deck"></button></div>`;
+    }).join('');
   }
 
   /** @returns {void} */
@@ -165,14 +263,30 @@ export function openDeckModal({ cards, onLoad, toast }) {
           const p = precons.find((pp) => pp.slug === slug);
           if (!p) return;
           const d = deckFromPrecon(p, cards);
-          showSummary(d, p.name, p.fabrary);
           pending = {
             hero: d.hero,
             weapons: d.weapons || [],
             equipment: d.equipment || [],
             deck: d.deck || [],
             label: p.name,
+            opts: loadoutOptions(d.weapons, d.equipment, cards),
+            loadout: defaultLoadout(loadoutOptions(d.weapons, d.equipment, cards), cards),
+            pos: {},
           };
+          // Set pos from defaults
+          const opts = pending.opts;
+          const ld = pending.loadout;
+          pending.pos.weapon1 = 0;
+          pending.pos.weapon2 = (ld.weapon2 != null) ? 1 : null;
+          ['head', 'chest', 'arms', 'legs'].forEach((k) => {
+            if (ld[k] == null) pending.pos[k] = null;
+            else {
+              const src = opts[k];
+              const idx = src.indexOf(ld[k]);
+              pending.pos[k] = idx >= 0 ? idx : null;
+            }
+          });
+          showSummary(d, p.name, p.fabrary);
           modal.querySelector('#dk-load').disabled = false;
         });
       });
@@ -182,7 +296,7 @@ export function openDeckModal({ cards, onLoad, toast }) {
   }
 
   /**
-   * @param {{hero:number|null,weapons:number[],equipment:number[],deck:number[],imgs?:any,exact?:boolean}} d
+   * @param {{hero:number|null,weapons:number[],equipment:number[],deck:number[],imgs?:any,exact?:boolean,extras?:number[],deckName?:string|null,format?:string|null}} d
    * @param {string} label
    * @param {string|null} fabrary
    * @returns {void}
@@ -206,12 +320,57 @@ export function openDeckModal({ cards, onLoad, toast }) {
       html += `<p class="is-size-7">Equipment: ${equipNames.map(escapeHtml).join(', ')}</p>`;
     }
 
+    // Loadout block
+    if (pending && pending.opts && pending.loadout) {
+      const opts = pending.opts;
+      const ld = pending.loadout;
+      const pos = pending.pos;
+      const slotOrder = ['weapon1', 'weapon2', 'head', 'chest', 'arms', 'legs'];
+      const slotLabels = { weapon1: 'Weapon', weapon2: 'Second weapon / off-hand', head: 'Head', chest: 'Chest', arms: 'Arms', legs: 'Legs' };
+      let loadoutHtml = '';
+      for (const key of slotOrder) {
+        const source = (key === 'weapon1' || key === 'weapon2') ? opts.weapons : opts[key];
+        if (!source || source.length === 0) continue;
+        const showRow = source.length > 1 || (key === 'weapon2' && opts.weapons.length > 1);
+        if (!showRow) continue;
+        let optionsHtml = '';
+        if (key === 'weapon2' || key === 'head' || key === 'chest' || key === 'arms' || key === 'legs') {
+          optionsHtml += `<option value="">(none)</option>`;
+        }
+        for (let i = 0; i < source.length; i++) {
+          const cardIdx = source[i];
+          const c = cards[cardIdx];
+          if (!c) continue;
+          let text = escapeHtml(c.name);
+          if (c.pitch != null && c.pitch !== '') {
+            // "pitch-less" means just the name, no pitch appended
+          }
+          const selected = (key === 'weapon1' || key === 'weapon2') ? (pos[key] === i) : (ld[key] === cardIdx);
+          optionsHtml += `<option value="${i}"${selected ? ' selected' : ''}>${text}</option>`;
+        }
+        loadoutHtml += `<div class="field is-grouped mb-1"><label class="label is-small">${slotLabels[key]}</label><div class="select is-small"><select data-dk-slot="${key}">${optionsHtml}</select></div></div>`;
+      }
+      if (loadoutHtml) {
+        html += `<div class="mb-3"><p class="has-text-weight-bold is-size-7 mb-1">Loadout</p>${loadoutHtml}</div>`;
+      }
+
+      // Extras
+      if (d.extras && d.extras.length) {
+        const names = [...new Set(d.extras.map((i) => cards[i] ? cards[i].name : '').filter(Boolean))];
+        if (names.length) {
+          html += `<p class="is-size-7 has-text-grey">Outside the game: ${names.map(escapeHtml).join(', ')}</p>`;
+        }
+      }
+    }
+
     if (d.exact === false) {
       html += `<div class="notification is-warning is-light is-size-7 mb-2">Official copy counts are not in our card data yet: this loads one copy of each card printed in this product.`;
       if (fabrary && fabrary.startsWith('https://fabrary.net/')) {
         html += ` <a href="${escapeHtml(fabrary)}" target="_blank" rel="noopener noreferrer">Open the official list on Fabrary</a> — copy it and use Paste a list for the exact deck.`;
       }
       html += `</div>`;
+    } else if (d.exact === true) {
+      html += `<p class="help is-success">Official deck list</p>`;
     }
 
     summaryEl.innerHTML = html;
@@ -241,22 +400,75 @@ export function openDeckModal({ cards, onLoad, toast }) {
       html += `<div class="notification is-warning is-light is-size-7 mb-2">Ambiguous: ${items}${r.ambiguous.length > 8 ? '…' : ''}</div>`;
     }
 
-    summaryEl.innerHTML = html;
-
+    // Loadout block for paste path
     const valid = r.hero != null && r.deck && r.deck.length > 0;
-    modal.querySelector('#dk-load').disabled = !valid;
-
     if (valid) {
+      const opts = loadoutOptions(r.weapons, r.equipment, cards);
+      const ld = defaultLoadout(opts, cards);
+      const pos = {};
+      pos.weapon1 = 0;
+      pos.weapon2 = (ld.weapon2 != null) ? 1 : null;
+      ['head', 'chest', 'arms', 'legs'].forEach((k) => {
+        if (ld[k] == null) pos[k] = null;
+        else {
+          const src = opts[k];
+          const idx = src.indexOf(ld[k]);
+          pos[k] = idx >= 0 ? idx : null;
+        }
+      });
+
+      let loadoutHtml = '';
+      const slotOrder = ['weapon1', 'weapon2', 'head', 'chest', 'arms', 'legs'];
+      const slotLabels = { weapon1: 'Weapon', weapon2: 'Second weapon / off-hand', head: 'Head', chest: 'Chest', arms: 'Arms', legs: 'Legs' };
+      for (const key of slotOrder) {
+        const source = (key === 'weapon1' || key === 'weapon2') ? opts.weapons : opts[key];
+        if (!source || source.length === 0) continue;
+        const showRow = source.length > 1 || (key === 'weapon2' && opts.weapons.length > 1);
+        if (!showRow) continue;
+        let optionsHtml = '';
+        if (key === 'weapon2' || key === 'head' || key === 'chest' || key === 'arms' || key === 'legs') {
+          optionsHtml += `<option value="">(none)</option>`;
+        }
+        for (let i = 0; i < source.length; i++) {
+          const cardIdx = source[i];
+          const c = cards[cardIdx];
+          if (!c) continue;
+          let text = escapeHtml(c.name);
+          const selected = (key === 'weapon1' || key === 'weapon2') ? (pos[key] === i) : (ld[key] === cardIdx);
+          optionsHtml += `<option value="${i}"${selected ? ' selected' : ''}>${text}</option>`;
+        }
+        loadoutHtml += `<div class="field is-grouped mb-1"><label class="label is-small">${slotLabels[key]}</label><div class="select is-small"><select data-dk-slot="${key}">${optionsHtml}</select></div></div>`;
+      }
+      if (loadoutHtml) {
+        html += `<div class="mb-3"><p class="has-text-weight-bold is-size-7 mb-1">Loadout</p>${loadoutHtml}</div>`;
+      }
+
+      // Extras
+      if (r.extras && r.extras.length) {
+        const names = [...new Set(r.extras.map((i) => cards[i] ? cards[i].name : '').filter(Boolean))];
+        if (names.length) {
+          html += `<p class="is-size-7 has-text-grey">Outside the game: ${names.map(escapeHtml).join(', ')}</p>`;
+        }
+      }
+
       pending = {
         hero: r.hero,
         weapons: r.weapons || [],
         equipment: r.equipment || [],
         deck: r.deck || [],
-        label: 'Pasted deck',
+        label: r.deckName || 'Pasted deck',
+        opts: opts,
+        loadout: ld,
+        pos: pos,
+        fromPaste: true,
+        pasteText: text,
       };
     } else {
       pending = null;
     }
+
+    summaryEl.innerHTML = html;
+    modal.querySelector('#dk-load').disabled = !valid;
   }
 
   // Show modal

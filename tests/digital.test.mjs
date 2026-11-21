@@ -209,3 +209,54 @@ test('serialize/deserialize roundtrip', () => {
 
   assert.equal(deserialize('{"ver":2}'), null);
 });
+
+const D2 = await import('../public/js/digital/decks.js');
+const fx = (n) => readFileSync(new URL('./fixtures/' + n, import.meta.url), 'utf8');
+
+test('Fabrary export: Armory Deck Dr. Mortimer resolves exactly', () => {
+  const r = D2.resolveDeck(D2.parseDeckText(fx('mortimer-armory.txt')), cards);
+  assert.equal(r.deckName, 'Armory Deck: Dr. Mortimer');
+  assert.equal(r.format, 'Classic Constructed');
+  assert.equal(cards[r.hero].name, 'Dr. Mortimer, Blight of the Pits');
+  assert.equal(r.deck.length, 60);
+  assert.equal(r.unknown.length, 0);
+  assert.deepStrictEqual(D2.deckSummary(r, cards), { total: 60, red: 37, yellow: 6, blue: 17, other: 0 });
+  assert.equal(r.weapons.length, 2);
+  assert.equal(r.equipment.length, 4);
+  assert.equal(r.extras.length, 0);
+
+  const L = D2.applyLoadout(D2.defaultLoadout(D2.loadoutOptions(r.weapons, r.equipment, cards), cards), cards);
+  assert.deepStrictEqual(L.weapons, [
+    { id: 'humour-plunge', slot: 'weaponL' },
+    { id: 'humour-plunge', slot: 'weaponR' }
+  ]);
+  assert.deepStrictEqual(L.equipment.map(e => e.slot).sort(), ['arms', 'chest', 'head', 'legs']);
+});
+
+test('Fabrary export: arena section keeps demi-heroes out of the deck, loadout picks one per slot', () => {
+  const r = D2.resolveDeck(D2.parseDeckText(fx('levia-cc.txt')), cards);
+  assert.equal(r.deck.length, 68);
+  assert.deepStrictEqual(r.extras.map(i => cards[i].name), ['Levia, Redeemed']);
+  assert.equal(r.equipment.length, 10);
+
+  const opts = D2.loadoutOptions(r.weapons, r.equipment, cards);
+  assert.equal(opts.head.length, 4);
+
+  const L = D2.applyLoadout(D2.defaultLoadout(opts, cards), cards);
+  assert.equal(L.weapons.length, 1);
+  assert.equal(L.equipment.length, 4);
+  assert.deepStrictEqual(L.equipment.map(e => e.slot).sort(), ['arms', 'chest', 'head', 'legs']);
+});
+
+test('Precon with official list loads exact copies', () => {
+  const p = precons.find(x => x.slug === 'armory-deck-dr-mortimer');
+  assert.equal(typeof p.list, 'string');
+  const d = D2.deckFromPrecon(p, cards);
+  assert.equal(d.exact, true);
+  assert.equal(d.deck.length, 60);
+
+  const noList = precons.find(x => !x.list);
+  const d2 = D2.deckFromPrecon(noList, cards);
+  assert.equal(d2.exact, false);
+});
+

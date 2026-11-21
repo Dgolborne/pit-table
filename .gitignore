@@ -7,3 +7,4 @@ test-results/
 public/vendor/
 public/models/
 public/index/
+__pycache__/

@@ -45,14 +45,15 @@ function stripPitchSuffix(name) {
 /**
  * Parse a FaB deck list export into structured lines.
  * @param {string} text
- * @returns {{heroName: string|null, lines: Array<{qty:number,name:string,pitch:number|null,raw:string}>, errors: string[]}}
+ * @returns {{heroName: string|null, deckName: string|null, format: string|null, lines: Array<{qty:number,name:string,pitch:number|null,raw:string,section:string|null}>, errors: string[]}}
  */
 export function parseDeckText(text) {
-  const result = { heroName: null, lines: [], errors: [] };
+  const result = { heroName: null, deckName: null, format: null, lines: [], errors: [] };
   if (text == null) return result;
 
   const rawLines = String(text).split(/\r?\n/);
   let stopped = false;
+  let section = null;
 
   for (let i = 0; i < rawLines.length; i++) {
     const line = rawLines[i].trim();
@@ -61,14 +62,25 @@ export function parseDeckText(text) {
 
     const lower = line.toLowerCase();
     if (lower.startsWith('#') || lower.startsWith('//')) continue;
-    if (lower.startsWith('name:') || lower.startsWith('format:') ||
-        lower.startsWith('deck build') || lower.startsWith('made with') ||
+    
+    if (lower.startsWith('name:')) {
+      result.deckName = line.slice(5).trim().slice(0, 80);
+      continue;
+    }
+    if (lower.startsWith('format:')) {
+      result.format = line.slice(7).trim().slice(0, 40);
+      continue;
+    }
+    
+    if (lower.startsWith('deck build') || lower.startsWith('made with') ||
         lower.startsWith('see the full deck') || lower.startsWith('via https') ||
         lower.startsWith('class:') || lower.startsWith('talent:')) continue;
 
     if (lower === 'arena cards' || lower === 'deck cards' ||
         lower === 'sideboard' || lower === 'maybeboard') {
       if (lower === 'sideboard') stopped = true;
+      else if (lower === 'arena cards') section = 'arena';
+      else if (lower === 'deck cards') section = 'deck';
       continue;
     }
     if (line.endsWith(':')) {
@@ -96,7 +108,7 @@ export function parseDeckText(text) {
           qty = parseInt(qm[1], 10);
           item = qm[2].trim();
         }
-        result.lines.push({ qty, name: item, pitch: null, raw: line });
+        result.lines.push({ qty, name: item, pitch: null, raw: line, section });
       }
       continue;
     }
@@ -156,7 +168,7 @@ export function parseDeckText(text) {
       continue;
     }
 
-    result.lines.push({ qty, name, pitch, raw: line });
+    result.lines.push({ qty, name, pitch, raw: line, section });
   }
 
   return result;
@@ -164,9 +176,9 @@ export function parseDeckText(text) {
 
 /**
  * Resolve a parsed deck against the card database.
- * @param {{heroName: string|null, lines: Array<{qty:number,name:string,pitch:number|null,raw:string}>}} parsed
+ * @param {{heroName: string|null, deckName: string|null, format: string|null, lines: Array<{qty:number,name:string,pitch:number|null,raw:string,section:string|null}>}} parsed
  * @param {Array<object>} cards
- * @returns {{hero: number|null, weapons: number[], equipment: number[], deck: number[], unknown: string[], ambiguous: string[]}}
+ * @returns {{hero: number|null, weapons: number[], equipment: number[], deck: number[], extras: number[], unknown: string[], ambiguous: string[], deckName: string|null, format: string|null}}
  */
 export function resolveDeck(parsed, cards) {
   const index = new Map();
@@ -176,7 +188,7 @@ export function resolveDeck(parsed, cards) {
     index.get(key).push(i);
   }
 
-  const out = { hero: null, weapons: [], equipment: [], deck: [], unknown: [], ambiguous: [] };
+  const out = { hero: null, weapons: [], equipment: [], deck: [], extras: [], unknown: [], ambiguous: [], deckName: parsed.deckName || null, format: parsed.format || null };
 
   function pushToBucket(idx) {
     const c = cards[idx];
@@ -217,7 +229,15 @@ export function resolveDeck(parsed, cards) {
       if (pitches.size > 1) out.ambiguous.push(line.raw);
     }
     if ((cards[chosen].types || []).includes('Token')) continue;
-    for (let q = 0; q < line.qty; q++) pushToBucket(chosen);
+    
+    for (let q = 0; q < line.qty; q++) {
+      const cls = classify(cards[chosen]);
+      if (line.section === 'arena' && cls !== 'hero' && cls !== 'weapon' && cls !== 'equipment') {
+        out.extras.push(chosen);
+      } else {
+        pushToBucket(chosen);
+      }
+    }
   }
 
   return out;
@@ -225,15 +245,31 @@ export function resolveDeck(parsed, cards) {
 
 /**
  * Build a deck from a preconstructed deck definition.
- * @param {{heroes: string[], pool: Array<{id:string, img?:string}>}} precon
+ * @param {{heroes: string[], pool: Array<{id:string, img?:string}>, list?: string}} precon
  * @param {Array<object>} cards
- * @returns {{hero: number|null, weapons: number[], equipment: number[], deck: number[], imgs: Map<number,string>, exact: boolean}}
+ * @returns {{hero: number|null, weapons: number[], equipment: number[], deck: number[], extras: number[], imgs: Map<number,string>, exact: boolean, deckName: string|null, format: string|null}}
  */
 export function deckFromPrecon(precon, cards) {
+  if (typeof precon.list === 'string' && precon.list.trim()) {
+    const res = resolveDeck(parseDeckText(precon.list), cards);
+    const out = { ...res, imgs: new Map(), exact: true };
+    if (out.hero == null) {
+      const idMap = new Map();
+      for (let i = 0; i < cards.length; i++) idMap.set(cards[i].id, i);
+      for (let i = 0; i < precon.heroes.length; i++) {
+        if (idMap.has(precon.heroes[i])) {
+          out.hero = idMap.get(precon.heroes[i]);
+          break;
+        }
+      }
+    }
+    return out;
+  }
+
   const idMap = new Map();
   for (let i = 0; i < cards.length; i++) idMap.set(cards[i].id, i);
 
-  const out = { hero: null, weapons: [], equipment: [], deck: [], imgs: new Map(), exact: false };
+  const out = { hero: null, weapons: [], equipment: [], deck: [], extras: [], imgs: new Map(), exact: false, deckName: null, format: null };
 
   // Hero: first heroes id that exists
   for (let i = 0; i < precon.heroes.length; i++) {
@@ -331,4 +367,101 @@ export function assignSlots(weaponIdx, equipIdx, cards) {
     equipment.push({ id: cards[i].id, slot });
   }
   return { weapons, equipment };
+}
+
+/**
+ * Generate loadout options for a deck.
+ * @param {number[]} weaponIdx
+ * @param {number[]} equipIdx
+ * @param {Array<object>} cards
+ * @returns {{weapons: number[], head: number[], chest: number[], arms: number[], legs: number[]}}
+ */
+export function loadoutOptions(weaponIdx, equipIdx, cards) {
+  const seen = new Set();
+  const weapons = [];
+  const head = [];
+  const chest = [];
+  const arms = [];
+  const legs = [];
+
+  for (const idx of weaponIdx) weapons.push(idx);
+
+  for (const idx of equipIdx) {
+    if (seen.has(cards[idx].id)) continue;
+    seen.add(cards[idx].id);
+    const slot = slotFor(cards[idx]);
+    if (slot === 'offhand') {
+      weapons.push(idx);
+    } else if (slot === 'head') {
+      head.push(idx);
+    } else if (slot === 'chest') {
+      chest.push(idx);
+    } else if (slot === 'arms') {
+      arms.push(idx);
+    } else if (slot === 'legs') {
+      legs.push(idx);
+    } else {
+      arms.push(idx);
+    }
+  }
+
+  return { weapons, head, chest, arms, legs };
+}
+
+/**
+ * Determine the default loadout from options.
+ * @param {{weapons: number[], head: number[], chest: number[], arms: number[], legs: number[]}} opts
+ * @param {Array<object>} cards
+ * @returns {{weapon1: number|null, weapon2: number|null, head: number|null, chest: number|null, arms: number|null, legs: number|null}}
+ */
+export function defaultLoadout(opts, cards) {
+  const weapon1 = opts.weapons.length > 0 ? opts.weapons[0] : null;
+  let weapon2 = null;
+  
+  if (weapon1 != null) {
+    const w1Card = cards[weapon1];
+    const isTwoHanded = /\b2H\b/i.test(w1Card.typeText || '');
+    if (!isTwoHanded) {
+      if (opts.weapons.length > 1) weapon2 = opts.weapons[1];
+    }
+  }
+
+  return {
+    weapon1,
+    weapon2,
+    head: opts.head.length > 0 ? opts.head[0] : null,
+    chest: opts.chest.length > 0 ? opts.chest[0] : null,
+    arms: opts.arms.length > 0 ? opts.arms[0] : null,
+    legs: opts.legs.length > 0 ? opts.legs[0] : null
+  };
+}
+
+/**
+ * Apply a loadout choice to the deck slots.
+ * @param {{weapon1: number|null, weapon2: number|null, head: number|null, chest: number|null, arms: number|null, legs: number|null}} choice
+ * @param {Array<object>} cards
+ * @returns {{weapons: {id:string, slot:string}[], equipment: {id:string, slot:string}[]}}
+ */
+export function applyLoadout(choice, cards) {
+  const weaponIdxList = [];
+  const equipIdxList = [];
+
+  if (choice.weapon1 != null && classify(cards[choice.weapon1]) === 'weapon') {
+    weaponIdxList.push(choice.weapon1);
+  } else if (choice.weapon1 != null && classify(cards[choice.weapon1]) === 'equipment') {
+    equipIdxList.push(choice.weapon1);
+  }
+
+  if (choice.weapon2 != null && classify(cards[choice.weapon2]) === 'weapon') {
+    weaponIdxList.push(choice.weapon2);
+  } else if (choice.weapon2 != null && classify(cards[choice.weapon2]) === 'equipment') {
+    equipIdxList.push(choice.weapon2);
+  }
+
+  if (choice.head != null) equipIdxList.push(choice.head);
+  if (choice.chest != null) equipIdxList.push(choice.chest);
+  if (choice.arms != null) equipIdxList.push(choice.arms);
+  if (choice.legs != null) equipIdxList.push(choice.legs);
+
+  return assignSlots(weaponIdxList, equipIdxList, cards);
 }

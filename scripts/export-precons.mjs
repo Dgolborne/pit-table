@@ -1,5 +1,5 @@
 import { cards, releases } from '@flesh-and-blood/cards';
-import { readFile, writeFile } from 'fs/promises';
+import { readFile, writeFile, readdir } from 'fs/promises';
 import { fileURLToPath } from 'url';
 import path from 'path';
 
@@ -9,6 +9,19 @@ const repoRoot = path.resolve(__dirname, '..');
 
 const cardsJsonPath = path.join(repoRoot, 'public/data/cards.json');
 const outPath = path.join(repoRoot, 'public/data/precons.json');
+
+// Official exact lists (Fabrary "Copy deck list" text), one file per precon slug.
+const listDir = path.join(repoRoot, 'data/precon-lists');
+const lists = new Map();
+try {
+  for (const f of await readdir(listDir)) {
+    if (!f.endsWith('.txt')) continue;
+    const text = (await readFile(path.join(listDir, f), 'utf8')).trim();
+    if (text) lists.set(f.slice(0, -4), text.slice(0, 20000));
+  }
+} catch (e) {
+  if (e.code !== 'ENOENT') throw e;
+}
 
 const cardsJson = JSON.parse(await readFile(cardsJsonPath, 'utf8'));
 const cardIds = new Set(cardsJson.map((c) => c.id));
@@ -65,6 +78,7 @@ for (const release of Object.values(releases)) {
     heroes,
     fabrary: (release.deckLinks?.[0]?.url) || null,
     pool,
+    ...(lists.has(slug) ? { list: lists.get(slug) } : {}),
   });
 }
 
@@ -76,4 +90,4 @@ precons.sort((a, b) => {
 await writeFile(outPath, JSON.stringify(precons));
 
 const totalPool = precons.reduce((sum, p) => sum + p.pool.length, 0);
-console.log(`${precons.length} precons, ${totalPool} pool cards`);
+console.log(`${precons.length} precons, ${totalPool} pool cards, ${precons.filter((p) => p.list).length} with official lists`);

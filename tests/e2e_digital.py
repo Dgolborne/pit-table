@@ -484,6 +484,59 @@ async def main():
             checks["modalCloses"] = False
             notes["pasteImport"] = str(e)
 
+        # ---- 14b. Fabrary export paste (exact list), loadout on the mat, My decks, official precon list ----
+        try:
+            mort = open("tests/fixtures/mortimer-armory.txt", encoding="utf-8").read()
+            await A.locator('[data-dtp="deck"]').first.click()
+            await A.wait_for_selector("#dk-modal.is-active", timeout=10000)
+            await A.locator('li[data-dk-tab="paste"]').click()
+            await A.fill("#dk-text", mort)
+            await asyncio.sleep(0.8)
+            summary = await A.locator("#dk-summary").inner_text()
+            checks["fabraryExportParsed"] = "Dr. Mortimer" in summary and "Deck 60 cards" in summary and "Unknown" not in summary
+            notes["fabraryExportParsed"] = summary[:300]
+            await A.click("#dk-load")
+            await asyncio.sleep(1.0)
+            mat = await A.evaluate("""() => { const q = s => document.querySelectorAll('#dtable ' + s).length;
+                const id = s => document.querySelector('#dtable ' + s + ' .dt-card img')?.alt || null;
+                return { wl: id('.fm-wl'), wr: id('.fm-wr'), head: q('.fm-head .dt-card'), chest: q('.fm-chest .dt-card'),
+                         arms: q('.fm-arms .dt-card'), legs: q('.fm-legs .dt-card'),
+                         deck: document.querySelector('#dtable .fm-deck .fm-n')?.textContent || null }; }""")
+            checks["exactDeckOnMat"] = (mat.get("wl") == "Humour Plunge" and mat.get("wr") == "Humour Plunge"
+                                        and mat.get("head") == 1 and mat.get("chest") == 1 and mat.get("arms") == 1
+                                        and mat.get("legs") == 1 and mat.get("deck") == "60")
+            notes["exactDeckOnMat"] = str(mat)
+            ok = False
+            deadline = asyncio.get_event_loop().time() + 20
+            while asyncio.get_event_loop().time() < deadline:
+                hid = await B.evaluate("pid => document.querySelector('.tile[data-pid=\"'+pid+'\"] .fm-hero .dt-card')?.dataset.id || null", pa)
+                if hid and "mortimer" in hid:
+                    ok = True
+                    break
+                await asyncio.sleep(0.5)
+            checks["remoteSeesNewHero"] = ok
+            await A.locator('[data-dtp="deck"]').first.click()
+            await A.wait_for_selector("#dk-modal.is-active", timeout=10000)
+            await A.locator('li[data-dk-tab="mydecks"]').click()
+            await asyncio.sleep(0.3)
+            mine = await A.locator("#dk-mydecks-list").inner_text()
+            checks["myDecksSaved"] = "Armory Deck: Dr. Mortimer" in mine
+            notes["myDecksSaved"] = mine[:200]
+            await A.locator('li[data-dk-tab="precon"]').click()
+            await A.fill("#dk-search", "Mortimer")
+            await asyncio.sleep(0.8)
+            await A.locator("#dk-list .dk-item").first.click()
+            await asyncio.sleep(0.5)
+            psum = await A.locator("#dk-summary").inner_text()
+            checks["officialPreconList"] = "Official deck list" in psum and "Deck 60 cards" in psum
+            notes["officialPreconList"] = psum[:300]
+            await A.keyboard.press("Escape")
+            await asyncio.sleep(0.3)
+        except Exception as e:
+            for k in ("fabraryExportParsed", "exactDeckOnMat", "remoteSeesNewHero", "myDecksSaved", "officialPreconList"):
+                checks[k] = checks.get(k, False)
+            notes["fabraryExport"] = str(e)
+
         # ---- 15. Phone layout ----
         try:
             await A.set_viewport_size({"width": 390, "height": 844})
