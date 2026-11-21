@@ -7,6 +7,7 @@ import { TurnsUI } from './turns-ui.js';
 import { clearMat, clearPitchSpot } from './mat.js';
 import { DigitalTable } from './digital/table-ui.js';
 import { TablePanel } from './digital/table-panel.js';
+import { initMirrorZoom } from './digital/card-zoom.js';
 
 const S = {
   id: '', token: '', you: null, game: null, seats: [], spectators: [], log: [], seq: -1,
@@ -192,6 +193,7 @@ async function enterRoom() {
     },
   });
   updateDigitalPanel();
+  initMirrorZoom(document.getElementById('tiles'));
   if (S.localStream) S.mesh.setLocalStream(S.localStream);
   S.cardUI = new CardUI({
     cards: S.cards, selfPid: S.you.pid,

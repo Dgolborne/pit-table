@@ -1083,7 +1083,8 @@ html.fix-open { overflow: hidden; }
 .dtp-menu { position: fixed; z-index: 1100; width: 200px; padding: 6px !important; display: flex; flex-direction: column; gap: 4px; }
 .dtp-preview { position: fixed; z-index: 1050; width: 260px; pointer-events: none; display: none; filter: drop-shadow(0 8px 24px rgba(0,0,0,.6)); }
 .dtp-preview.is-on { display: block; }
-.dtp-preview img { width: 100%; border-radius: 10px; }
+.dtp-preview img { width: 100%; height: auto; display: block; border-radius: 10px; }
+.dtp-preview { max-height: calc(100vh - 16px); }
 .dk-card { width: min(640px, calc(100vw - 32px)); }
 .dk-list { display: flex; flex-direction: column; gap: 4px; max-height: 40vh; overflow-y: auto; margin-top: 8px; }
 .dk-item { display: flex; gap: 8px; align-items: center; justify-content: space-between; text-align: left; padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(127,127,127,.3); background: transparent; color: inherit; cursor: pointer; min-height: 44px; }
@@ -1095,7 +1096,6 @@ html.fix-open { overflow: hidden; }
   .dtp-arena { height: 38vh; }
   .dtp-zone { min-width: 60px; min-height: 84px; }
   .dtp-bar .button { min-height: 40px; }
-  .dtp-preview { width: 70vw; left: 15vw !important; top: 10vh !important; }
 }
 /* Digital table layout: own board sits under the seat tiles in the left column */
 .has-dtable .room { grid-template-rows: auto minmax(34vh, 1fr) auto auto; height: auto; min-height: 100vh; }

@@ -484,6 +484,37 @@ async def main():
             checks["modalCloses"] = False
             notes["pasteImport"] = str(e)
 
+        # ---- 14a. Card zoom stays fully on screen (hand at bottom/right edge, remote mirror) ----
+        try:
+            for _ in range(3):
+                await A.locator('[data-dtp="draw"]').first.click()
+                await asyncio.sleep(0.2)
+            hand = A.locator(".dtp-hand .dtp-card")
+            n = await hand.count()
+            last = hand.nth(n - 1)
+            await last.scroll_into_view_if_needed()
+            await last.hover()
+            await asyncio.sleep(0.4)
+            zr = await A.evaluate("""() => { const el = document.querySelector('#dtp-preview.is-on');
+                if (!el) return null; const r = el.getBoundingClientRect();
+                return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: innerWidth, h: innerHeight }; }""")
+            checks["handZoomInView"] = bool(zr) and zr["l"] >= 0 and zr["t"] >= 0 and zr["r"] <= zr["w"] and zr["b"] <= zr["h"] and (zr["b"] - zr["t"]) > 150
+            notes["handZoomInView"] = str(zr)
+            await A.mouse.move(5, 5)
+            mc = B.locator(f'.tile[data-pid="{pa}"] .dt-mirror .dt-card img').first
+            await mc.hover()
+            await asyncio.sleep(0.4)
+            mr = await B.evaluate("""() => { const el = document.querySelector('#dt-zoom-mirror.is-on');
+                if (!el) return null; const r = el.getBoundingClientRect();
+                return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: innerWidth, h: innerHeight }; }""")
+            checks["mirrorZoomInView"] = bool(mr) and mr["l"] >= 0 and mr["t"] >= 0 and mr["r"] <= mr["w"] and mr["b"] <= mr["h"] and (mr["b"] - mr["t"]) > 150
+            notes["mirrorZoomInView"] = str(mr)
+            await B.mouse.move(5, 5)
+        except Exception as e:
+            checks["handZoomInView"] = checks.get("handZoomInView", False)
+            checks["mirrorZoomInView"] = checks.get("mirrorZoomInView", False)
+            notes["zoom"] = str(e)
+
         # ---- 14b. Fabrary export paste (exact list), loadout on the mat, My decks, official precon list ----
         try:
             mort = open("tests/fixtures/mortimer-armory.txt", encoding="utf-8").read()

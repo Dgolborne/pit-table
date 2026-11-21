@@ -2,6 +2,7 @@ import { B } from './table-ui.js';
 import { matHtml, modelFromState } from './mat-layout.js';
 import { openDeckModal } from './deck-modal.js';
 import { escapeHtml } from '../api.js';
+import { placeZoom } from './card-zoom.js';
 
 /**
  * Interactive own-board panel for a Flesh and Blood digital table.
@@ -327,8 +328,7 @@ export class TablePanel {
     imgEl.src = img;
     const info = this.table.card(c.id);
     imgEl.alt = info ? info.name : '';
-    this._previewEl.style.left = `${x + 16}px`;
-    this._previewEl.style.top = `${y - 40}px`;
+    placeZoom(this._previewEl, x, y);
     this._previewEl.classList.add('is-on');
   }
 
