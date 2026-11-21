@@ -1,4 +1,5 @@
 import { B } from './table-ui.js';
+import { matHtml, modelFromState } from './mat-layout.js';
 import { openDeckModal } from './deck-modal.js';
 import { escapeHtml } from '../api.js';
 
@@ -56,6 +57,11 @@ export class TablePanel {
           break;
         case 'endturn':
           this.table.act(B.pitchToBottom);
+          this.onPitch();
+          this.render();
+          break;
+        case 'closechain':
+          this.table.act(B.closeChain);
           this.onPitch();
           this.render();
           break;
@@ -149,8 +155,9 @@ export class TablePanel {
         const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-zone]');
         if (target && this.root.contains(target)) {
           const zone = target.dataset.zone;
+          if (zone === 'hero') { this._drag = null; return; }
           if (zone === 'arena') {
-            const arenaEl = this.root.querySelector('.dtp-arena');
+            const arenaEl = this.root.querySelector('.fm-arena');
             if (arenaEl) {
               const rect = arenaEl.getBoundingClientRect();
               const x = (e.clientX - rect.left) / rect.width;
@@ -158,7 +165,7 @@ export class TablePanel {
               this._move(d.uid, 'arena', { x, y });
             }
           } else if (zone !== undefined) {
-            this._move(d.uid, zone);
+            this._move(d.uid, zone, target.dataset.slot ? { slot: target.dataset.slot } : undefined);
           }
         }
       } else if (!this._longPressFired) {
@@ -233,95 +240,25 @@ export class TablePanel {
       this.root.innerHTML = `<div class="dtp dtp-empty"><p>Play with digital cards: load an official precon or paste a deck list.</p><button class="button is-primary" data-dtp="deck">Choose deck</button></div>`;
       return;
     }
-
-    const cardHtml = (uid, pos) => {
+    const hand = st.zones.hand.map((uid) => {
       const c = st.cards[uid];
       if (!c) return '';
-      const info = this.table.card(c.id);
-      const name = info ? info.name : 'Card';
-      const img = this.table.imgFor(c.id);
-      const faceDown = c.faceDown ? ' is-back' : '';
-      const rot = c.rot === 90 ? ' is-rot' : '';
-      const counters = c.counters ? `<span class="dt-count">${c.counters}</span>` : '';
-      const styleAttr = pos ? `style="left:${pos.x * 100}%;top:${pos.y * 100}%"` : '';
-      return `<div class="dt-card dtp-card${faceDown}${rot}" data-uid="${uid}" ${styleAttr}><img src="${img}" alt="${escapeHtml(name)}" draggable="false">${counters}</div>`;
-    };
-
-    // Arena cards
-    let arenaCards = '';
-    if (st.arena) {
-      for (const a of st.arena) {
-        arenaCards += cardHtml(a.uid, { x: a.x, y: a.y });
-      }
-    }
-
-    // Gear zone: hero + weapons + equipment
-    let gearHtml = '';
-    if (st.heroId != null) {
-      const heroInfo = this.table.card(st.heroId);
-      const heroImg = this.table.imgFor(st.heroId);
-      const heroName = heroInfo ? heroInfo.name : 'Hero';
-      gearHtml += `<div class="dtp-hero"><img src="${heroImg}" alt="${escapeHtml(heroName)}" draggable="false"></div>`;
-    }
-    if (st.zones.weapons) {
-      for (const uid of st.zones.weapons) gearHtml += cardHtml(uid);
-    }
-    if (st.zones.equipment) {
-      for (const uid of st.zones.equipment) gearHtml += cardHtml(uid);
-    }
-
-    // Arsenal
-    let arsenalCards = '';
-    if (st.zones.arsenal) {
-      for (const uid of st.zones.arsenal) arsenalCards += cardHtml(uid);
-    }
-
-    // Pitch
-    let pitchCards = '';
-    if (st.zones.pitch) {
-      for (const uid of st.zones.pitch) pitchCards += cardHtml(uid);
-    }
-
-    // Deck pile
-    const deckLen = st.zones.deck ? st.zones.deck.length : 0;
-
-    // Graveyard: show top card
-    let graveTop = '';
-    if (st.zones.graveyard && st.zones.graveyard.length > 0) {
-      const topUid = st.zones.graveyard[st.zones.graveyard.length - 1];
-      graveTop = cardHtml(topUid);
-    }
-    const graveLen = st.zones.graveyard ? st.zones.graveyard.length : 0;
-
-    // Banished
-    const banishLen = st.zones.banished ? st.zones.banished.length : 0;
-
-    // Hand
-    let handCards = '';
-    if (st.zones.hand) {
-      for (const uid of st.zones.hand) handCards += cardHtml(uid);
-    }
-
+      const name = this.table.card(c.id)?.name || 'Card';
+      return `<div class="dt-card dtp-card" data-uid="${uid}"><img src="${this.table.imgFor(c.id)}" alt="${escapeHtml(name)}" draggable="false"></div>`;
+    }).join('');
     this.root.innerHTML = `
 <div class="dtp">
   <div class="dtp-bar buttons are-small">
     <button class="button" data-dtp="draw" title="Draw 1 (D)">Draw</button>
     <button class="button" data-dtp="drawup" title="Draw up to intellect">Draw to ${this.intellect}</button>
     <button class="button" data-dtp="shuffle">Shuffle</button>
-    <button class="button" data-dtp="endturn" title="Put pitched cards on the bottom of your deck">Pitch → deck</button>
+    <button class="button" data-dtp="closechain" title="Combat chain closes: its cards go to the graveyard">Close chain</button>
+    <button class="button" data-dtp="endturn" title="End of turn: pitched cards go to the bottom of your deck">Pitch → deck</button>
     <button class="button" data-dtp="undo" title="Undo (Z)">Undo</button>
     <button class="button is-ghost" data-dtp="deck">Deck…</button>
   </div>
-  <div class="dtp-arena" data-zone="arena">${arenaCards}</div>
-  <div class="dtp-zones">
-    <div class="dtp-zone dtp-gear" data-zone="equipment">${gearHtml}</div>
-    <div class="dtp-zone" data-zone="arsenal"><span class="dt-label">Arsenal</span>${arsenalCards}</div>
-    <div class="dtp-zone" data-zone="pitch"><span class="dt-label">Pitch</span>${pitchCards}</div>
-    <div class="dtp-zone dtp-pile" data-zone="deck"><span class="dt-label">Deck</span><b>${deckLen}</b></div>
-    <div class="dtp-zone dtp-pile" data-zone="graveyard"><span class="dt-label">Graveyard</span>${graveTop}<b>${graveLen}</b></div>
-    <div class="dtp-zone dtp-pile" data-zone="banished"><span class="dt-label">Banished</span><b>${banishLen}</b></div>
-  </div>
-  <div class="dtp-hand" data-zone="hand">${handCards}</div>
+  ${matHtml(modelFromState(st), this.table.matOpts(true))}
+  <div class="dtp-hand" data-zone="hand"><span class="fm-label">Hand</span>${hand}</div>
 </div>`;
   }
 
@@ -341,12 +278,15 @@ export class TablePanel {
 
     this.table.act(B.move, uid, zone, opts);
 
-    if (zone === 'pitch') {
+    if (zone === 'chain') {
+      this.log(`plays ${name} to the combat chain`);
+      this.onPitch();
+    } else if (zone === 'pitch') {
       this.log(`pitches ${name}`);
       this.onPitch();
     } else if (zone === 'arena' && from !== 'arena') {
       this.log(`plays ${name}`);
-    } else if (from === 'pitch') {
+    } else if (from === 'pitch' || from === 'chain') {
       this.onPitch();
     }
 
@@ -421,6 +361,7 @@ export class TablePanel {
     if (zone !== 'arena') addBtn('To arena', () => this._move(uid, 'arena', { x: 0.5, y: 0.5 }));
     if (zone !== 'pitch') addBtn('Pitch', () => this._move(uid, 'pitch'));
     addBtn('Arsenal (face down)', () => this._move(uid, 'arsenal', { faceDown: true }));
+    if (zone !== 'chain') addBtn('Combat chain', () => this._move(uid, 'chain'));
     addBtn('Graveyard', () => this._move(uid, 'graveyard'));
     addBtn('Banish', () => this._move(uid, 'banished'));
     if (zone !== 'hand') addBtn('To hand', () => this._move(uid, 'hand'));

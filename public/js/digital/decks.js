@@ -279,3 +279,54 @@ export function deckSummary(d, cards) {
   }
   return sum;
 }
+
+
+/**
+ * Mat slot for a weapon/equipment card from its type text.
+ * Equipment: Head/Chest/Arms/Legs (incl. "Base"/"Evo" variants); Off-Hand and Quiver sit in the right weapon slot.
+ * @param {{typeText?: string, types?: string[]}} card
+ * @returns {'head'|'chest'|'arms'|'legs'|'offhand'|'weapon'|null}
+ */
+export function slotFor(card) {
+  const t = String(card?.typeText || '');
+  const types = card?.types || [];
+  if (types.includes('Weapon')) return 'weapon';
+  if (!types.includes('Equipment')) return null;
+  const sub = t.split(/\s[-–]\s/).slice(1).join(' ');
+  if (/\bHead\b/i.test(sub)) return 'head';
+  if (/\bChest\b/i.test(sub)) return 'chest';
+  if (/\bArms\b/i.test(sub)) return 'arms';
+  if (/\bLegs\b/i.test(sub)) return 'legs';
+  if (/Off-Hand|Quiver/i.test(sub)) return 'offhand';
+  return null;
+}
+
+/**
+ * Lay a deck's weapons and equipment out on the FaB mat: weapons fill Weapon L then Weapon R
+ * (a two-handed weapon takes Weapon L), off-hand/quiver go to Weapon R, armour to its body slot.
+ * Extra cards for an occupied slot stack in that slot.
+ * @param {number[]} weaponIdx card indexes
+ * @param {number[]} equipIdx card indexes
+ * @param {Array} cards
+ * @returns {{weapons: {id:string, slot:string}[], equipment: {id:string, slot:string}[]}}
+ */
+export function assignSlots(weaponIdx, equipIdx, cards) {
+  const weapons = [];
+  const equipment = [];
+  const used = new Set();
+  for (const i of weaponIdx) {
+    const slot = !used.has('weaponL') ? 'weaponL' : !used.has('weaponR') ? 'weaponR' : 'weaponL';
+    used.add(slot);
+    weapons.push({ id: cards[i].id, slot });
+  }
+  for (const i of equipIdx) {
+    const s = slotFor(cards[i]);
+    let slot;
+    if (s === 'offhand') slot = 'weaponR';
+    else if (s === 'head' || s === 'chest' || s === 'arms' || s === 'legs') slot = s;
+    else slot = ['head', 'chest', 'arms', 'legs'].find((x) => !used.has(x)) || 'arms';
+    used.add(slot);
+    equipment.push({ id: cards[i].id, slot });
+  }
+  return { weapons, equipment };
+}

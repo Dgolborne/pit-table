@@ -3,7 +3,7 @@
  * Browser ESM module that renders and manages the "Choose your deck" modal.
  */
 
-import { parseDeckText, resolveDeck, deckFromPrecon, deckSummary, classify } from './decks.js';
+import { parseDeckText, resolveDeck, deckFromPrecon, deckSummary, classify, assignSlots } from './decks.js';
 import { escapeHtml } from '../api.js';
 
 /** @type {Promise<any[]>|null} Cached precons fetch result. */
@@ -94,8 +94,7 @@ export function openDeckModal({ cards, onLoad, toast }) {
         heroId: heroCard.id,
         life: heroCard.life ?? 20,
         intellect: heroCard.intellect ?? 4,
-        weapons: (pending.weapons || []).map((i) => cards[i].id),
-        equipment: (pending.equipment || []).map((i) => cards[i].id),
+        ...assignSlots(pending.weapons || [], pending.equipment || [], cards),
         deck: (pending.deck || []).map((i) => cards[i].id),
         label: pending.label,
       };

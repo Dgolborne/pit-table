@@ -1,8 +1,9 @@
 // public/js/digital/board.js
 /** @typedef {import('./board').BoardState} BoardState */
 
-const ZONES = ['hand', 'deck', 'graveyard', 'banished', 'pitch', 'arsenal', 'weapons', 'equipment', 'arena'];
+const ZONES = ['hand', 'deck', 'graveyard', 'banished', 'pitch', 'arsenal', 'weapons', 'equipment', 'arena', 'chain'];
 const HIDDEN = new Set(['hand', 'deck']);
+const SLOTS = ['head', 'chest', 'arms', 'legs', 'weaponL', 'weaponR'];
 
 function clamp01(n) {
   if (typeof n !== 'number' || !Number.isFinite(n)) return 0.5;
@@ -30,16 +31,20 @@ function snapshot(state) {
 export function createBoard({ heroId, life = 20, weapons = [], equipment = [], deck = [] }, seed = Date.now()) {
   const cards = {};
   let nextUid = 1;
-  const zones = { hand: [], deck: [], graveyard: [], banished: [], pitch: [], arsenal: [], weapons: [], equipment: [] };
+  const zones = { hand: [], deck: [], graveyard: [], banished: [], pitch: [], arsenal: [], weapons: [], equipment: [], chain: [] };
 
-  for (const id of weapons) {
+  for (const e of weapons) {
     const uid = nextUid++;
-    cards[uid] = { id, faceDown: false, rot: 0, counters: 0 };
+    const id = typeof e === 'string' ? e : e.id;
+    const slot = typeof e === 'object' && SLOTS.includes(e.slot) ? e.slot : undefined;
+    cards[uid] = { id, faceDown: false, rot: 0, counters: 0, ...(slot ? { slot } : {}) };
     zones.weapons.push(uid);
   }
-  for (const id of equipment) {
+  for (const e of equipment) {
     const uid = nextUid++;
-    cards[uid] = { id, faceDown: false, rot: 0, counters: 0 };
+    const id = typeof e === 'string' ? e : e.id;
+    const slot = typeof e === 'object' && SLOTS.includes(e.slot) ? e.slot : undefined;
+    cards[uid] = { id, faceDown: false, rot: 0, counters: 0, ...(slot ? { slot } : {}) };
     zones.equipment.push(uid);
   }
   for (const id of deck) {
@@ -113,6 +118,12 @@ export function move(state, uid, to, opts = {}) {
 
   const from = findZone(state, uid);
   removeUid(state, uid);
+
+  if (opts.slot && SLOTS.includes(opts.slot) && (to === 'weapons' || to === 'equipment')) {
+    state.cards[uid].slot = opts.slot;
+  } else if (to !== 'weapons' && to !== 'equipment') {
+    delete state.cards[uid].slot;
+  }
 
   let finalUid = uid;
 
@@ -207,6 +218,21 @@ export function pitchToBottom(state) {
   return state;
 }
 
+/** Move all chain cards to graveyard in order, resetting them. */
+export function closeChain(state) {
+  if (state.zones.chain.length === 0) return state;
+  snapshot(state);
+  const uids = [...state.zones.chain];
+  for (const uid of uids) {
+    const c = state.cards[uid];
+    c.faceDown = false; c.rot = 0; c.counters = 0;
+    state.zones.graveyard.push(uid);
+  }
+  state.zones.chain.length = 0;
+  state.v++;
+  return state;
+}
+
 /** Undo last action. */
 export function undo(state) {
   if (state.history.length === 0) return state;
@@ -219,10 +245,10 @@ export function undo(state) {
 
 /** Produce a public-safe view of the board. */
 export function publicView(state) {
-  const weapons = state.zones.weapons.map(uid => ({ k: uid, id: state.cards[uid]?.id ?? null }));
+  const weapons = state.zones.weapons.map(uid => { const c = state.cards[uid]; return { k: uid, id: c?.id ?? null, slot: c?.slot ?? null }; });
   const equipment = state.zones.equipment.map(uid => {
     const c = state.cards[uid];
-    return { k: uid, id: c?.faceDown ? null : (c?.id ?? null), faceDown: !!c?.faceDown };
+    return { k: uid, id: c?.faceDown ? null : (c?.id ?? null), faceDown: !!c?.faceDown, slot: c?.slot ?? null };
   });
   const arena = state.arena.map(a => {
     const c = state.cards[a.uid];
@@ -236,9 +262,11 @@ export function publicView(state) {
   const graveyard = state.zones.graveyard.slice(-60).map(uid => ({ k: uid, id: state.cards[uid]?.id ?? null }));
   const banished = state.zones.banished.slice(-60).map(uid => ({ k: uid, id: state.cards[uid]?.id ?? null }));
 
+  const chain = state.zones.chain.map(uid => ({ k: uid, id: state.cards[uid]?.id ?? null }));
+
   return {
     v: state.v, heroId: state.heroId, life: state.life,
-    weapons, equipment, arena, arsenal, pitch, graveyard, banished,
+    weapons, equipment, arena, arsenal, pitch, graveyard, banished, chain,
     deckCount: state.zones.deck.length, handCount: state.zones.hand.length
   };
 }
@@ -259,7 +287,7 @@ export function validateView(view, isKnownId) {
   const hid = view.heroId;
   out.heroId = (hid === null || (typeof hid === 'string' && isKnownId(hid))) ? hid : null;
 
-  const arrFields = { weapons: 60, equipment: 60, arena: 80, arsenal: 60, pitch: 60, graveyard: 60, banished: 60 };
+  const arrFields = { weapons: 60, equipment: 60, arena: 80, arsenal: 60, pitch: 60, graveyard: 60, banished: 60, chain: 60 };
   for (const [field, cap] of Object.entries(arrFields)) {
     const arr = view[field];
     if (!Array.isArray(arr)) return null;
@@ -279,6 +307,9 @@ export function validateView(view, isKnownId) {
         item.counters = Number.isFinite(cnt) ? Math.max(-99, Math.min(99, cnt)) : 0;
       }
       if (entry.faceDown !== undefined) item.faceDown = !!entry.faceDown;
+      if ((field === 'weapons' || field === 'equipment') && entry.slot !== undefined) {
+        item.slot = SLOTS.includes(entry.slot) ? entry.slot : null;
+      }
       items.push(item);
     }
     out[field] = items;
@@ -297,6 +328,7 @@ export function deserialize(str) {
   try {
     const obj = JSON.parse(str);
     if (typeof obj !== 'object' || obj === null || obj.ver !== 1) return null;
+    if (!Array.isArray(obj.zones?.chain)) obj.zones = { ...obj.zones, chain: [] };
     return { ...obj, history: [] };
   } catch {
     return null;
@@ -307,3 +339,5 @@ export function deserialize(str) {
 export function cardOf(state, uid) {
   return state.cards[uid] ?? null;
 }
+
+export { ZONES, SLOTS };

@@ -368,11 +368,12 @@ async function syncDigitalPitch() {
   const cards = st.zones.pitch.map((uid) => S.dtable.card(st.cards[uid]?.id)).filter(Boolean)
     .slice(-20).map((c) => ({ name: c.name, pitch: c.pitch || 0 }));
   const gen = cards.reduce((a, c) => a + c.pitch, 0);
-  const mine = S.seats.find((s) => s.pid === S.you?.pid);
-  const p = mine?.pitch || { used: 0, adj: { used: 0 } };
-  const used = Math.max(0, Math.min(60, (p.used || 0) - (p.adj?.used || 0)));
+  // Resources spent = cost of the cards I put on the combat chain this turn.
+  const chain = (st.zones.chain || []).map((uid) => S.dtable.card(st.cards[uid]?.id)).filter(Boolean)
+    .slice(-20).map((c) => ({ name: c.name, cost: Math.max(0, Math.min(20, Number(c.cost) || 0)) }));
+  const used = Math.min(60, chain.reduce((a, c) => a + c.cost, 0));
   try {
-    const res = await api('POST', `/api/games/${S.id}/action`, { type: 'pitch', op: 'set', gen: Math.min(60, gen), used, cards, chain: [] }, S.token);
+    const res = await api('POST', `/api/games/${S.id}/action`, { type: 'pitch', op: 'set', gen: Math.min(60, gen), used, cards, chain }, S.token);
     if (res && res.seq) S.mesh?.broadcast({ t: 'seq', seq: res.seq });
   } catch (_) { /* not seated / no game started: tracker stays manual */ }
 }

@@ -1124,3 +1124,67 @@ html.fix-open { overflow: hidden; }
 .dtp-hand { min-height: 100px; }
 .dtp-hand .dt-card { width: clamp(60px, 6.5vw, 96px); }
 .dt-mirror .dt-row { padding-right: 44px; }
+
+/* ---------- FaB playmat layout (combat chain / gear / hero / pitch / piles) ---------- */
+.fm { --fm-gold: #b8894f; --fm-gold-soft: rgba(184,137,79,.55); position: relative; display: grid; gap: 6px; padding: 8px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-areas:
+    "chain chain chain chain chain chain chain"
+    "head  arena arena arena arena arena grave"
+    "chest arms  wl    hero  wr    pitch deck"
+    "legs  .     .     arsenal .   .     banish";
+  border-radius: 12px; color: #e9d3b0;
+  background:
+    radial-gradient(ellipse at 30% 20%, rgba(255,220,170,.07), transparent 60%),
+    radial-gradient(ellipse at 70% 80%, rgba(0,0,0,.35), transparent 60%),
+    linear-gradient(135deg, #3a2a1d 0%, #2a1d13 45%, #1e150e 100%); }
+.fm-slot, .fm-arena { position: relative; border: 1px solid var(--fm-gold-soft); border-radius: 6px;
+  box-shadow: inset 0 0 0 3px rgba(0,0,0,.25), inset 0 0 0 4px rgba(184,137,79,.18); min-width: 0; }
+.fm-slot { aspect-ratio: 63 / 88; display: flex; align-items: center; justify-content: center; }
+.fm-label { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; pointer-events: none;
+  font: 600 clamp(8px, 1.1vw, 15px)/1.1 Georgia, 'Times New Roman', serif; letter-spacing: .04em; text-transform: uppercase; color: var(--fm-gold); opacity: .85; }
+.fm-slot:has(.dt-card) > .fm-label, .fm-arena:has(.dt-card) > .fm-label { inset: auto 0 2px 0; display: block; font-size: 8px; opacity: .7; }
+.fm-chain { grid-area: chain; aspect-ratio: auto; min-height: clamp(60px, 9vw, 130px); }
+.fm-chain > .fm-label { font-size: clamp(12px, 2vw, 26px); }
+.fm-head { grid-area: head; } .fm-chest { grid-area: chest; } .fm-arms { grid-area: arms; } .fm-legs { grid-area: legs; }
+.fm-wl { grid-area: wl; } .fm-hero { grid-area: hero; } .fm-wr { grid-area: wr; }
+.fm-pitch { grid-area: pitch; } .fm-deck { grid-area: deck; } .fm-grave { grid-area: grave; }
+.fm-arsenal { grid-area: arsenal; } .fm-banish { grid-area: banish; }
+.fm-arena { grid-area: arena; min-height: 0; }
+.fm-arena .dt-card { position: absolute; width: 14%; transform: translate(-50%, -50%); }
+.fm-arena .dt-card.is-rot { transform: translate(-50%, -50%) rotate(90deg); }
+.fm .fm-stack { position: relative; width: 88%; aspect-ratio: 63 / 88; }
+.fm .fm-stack > .dt-card { position: absolute; inset: 0; width: 100%; }
+.fm .fm-stack > .dt-card:nth-child(2) { transform: translate(5%, 4%); }
+.fm .fm-stack > .dt-card:nth-child(n+3) { transform: translate(10%, 8%); }
+.fm-slot > .dt-card { width: 88%; }
+.fm-hero-card { width: 88%; }
+.fm-n { position: absolute; right: 4px; top: 4px; z-index: 2; min-width: 20px; padding: 0 5px; border-radius: 10px; background: rgba(10,8,6,.85); border: 1px solid var(--fm-gold-soft); color: #f3dfbd; font: 700 12px/18px system-ui, sans-serif; text-align: center; }
+.fm-deck .fm-n { top: auto; bottom: 4px; right: 50%; transform: translateX(50%); }
+.fm-deckback { width: 88%; }
+.fm-row { display: flex; gap: 6px; align-items: center; justify-content: center; width: 100%; height: 100%; padding: 6px 8px; overflow-x: auto; }
+.fm-row .dt-card { width: clamp(40px, 7%, 96px); }
+.fm-fan { position: relative; width: 88%; aspect-ratio: 63 / 88; }
+.fm-fan > .dt-card { position: absolute; left: 0; width: 100%; }
+.fm-fan > .dt-card:nth-child(1) { top: 0; } .fm-fan > .dt-card:nth-child(2) { top: 14%; } .fm-fan > .dt-card:nth-child(3) { top: 28%; }
+.fm-fan > .dt-card:nth-child(4) { top: 42%; } .fm-fan > .dt-card:nth-child(n+5) { top: 50%; }
+.fm-pitch .fm-label b.fm-pitch { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 8px; background: #f5c542; color: #1a1206; font-family: system-ui, sans-serif; }
+.fm-slot:has(.fm-fan .dt-card) > .fm-label { inset: 2px 0 auto 0; z-index: 3; }
+.fm-own .fm-slot.is-drop, .fm-own .fm-arena.is-drop { outline: 2px solid #f5c542; outline-offset: 1px; }
+/* mirrors inside seat tiles: fit the tile */
+.dt-mirror .fm { position: absolute; inset: 34px 6px 40px; padding: 4px; gap: 3px; }
+.dt-mirror .fm-slot { aspect-ratio: auto; }
+.dt-mirror .fm-chain { min-height: 0; }
+.dt-mirror .fm-label { font-size: 7px; }
+.dt-mirror .fm-chain > .fm-label { font-size: 10px; }
+.dt-mirror .fm { grid-template-rows: 1.1fr 1fr 1fr 1fr; }
+.dt-mirror .fm .fm-stack, .dt-mirror .fm .fm-fan, .dt-mirror .fm-slot > .dt-card, .dt-mirror .fm-hero-card, .dt-mirror .fm-deckback { width: auto; height: 92%; }
+.dt-mirror .fm-n { font-size: 9px; line-height: 13px; min-width: 14px; }
+/* own panel sizing: keep the mat and the hand on screen */
+.dtp .fm { max-width: 1100px; margin: 0 auto; }
+.dtp-hand { position: relative; }
+.dtp-hand > .fm-label { position: static; display: block; font-size: 10px; margin-bottom: 4px; }
+@media (max-width: 768px) {
+  .fm { gap: 3px; padding: 4px; }
+  .fm-label { font-size: 7px; }
+}

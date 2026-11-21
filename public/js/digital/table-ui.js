@@ -1,4 +1,5 @@
 import * as B from './board.js';
+import { matHtml, modelFromState } from './mat-layout.js';
 import { cardImg, escapeHtml } from '../api.js';
 
 /**
@@ -169,94 +170,24 @@ export class DigitalTable {
   renderMirror(root, pid) {
     const view = this.viewOf(pid);
     if (!view) {
-      root.innerHTML = '<div class="dt-empty">No deck loaded yet</div>';
+      if (root.dataset.key !== 'empty') { root.innerHTML = '<div class="dt-empty">No deck loaded yet</div>'; root.dataset.key = 'empty'; }
       return;
     }
-
     const key = JSON.stringify(view);
     if (root.dataset.key === key) return;
     root.dataset.key = key;
+    root.innerHTML = matHtml(view, this.matOpts(false));
+  }
 
-    let html = '<div class="dt-mat"><div class="dt-arena">';
-    for (const a of view.arena) {
-      const c = this.card(a.id);
-      const name = c ? escapeHtml(c.name) : '';
-      const img = this.imgFor(a.id);
-      const rotCls = a.rot === 90 ? ' is-rot' : '';
-      const backCls = a.faceDown ? ' is-back' : '';
-      html += `<div class="dt-card${backCls}${rotCls}" data-id="${a.id || ''}" style="left:${a.x * 100}%;top:${a.y * 100}%">`;
-      if (!a.faceDown) {
-        html += `<img src="${img}" alt="${name}" loading="lazy" draggable="false">`;
-      }
-      if (a.counters !== 0) html += `<span class="dt-count">${a.counters}</span>`;
-      html += '</div>';
-    }
-    html += '</div><div class="dt-row">';
-
-    // Gear zone: hero + weapons + equipment
-    html += '<div class="dt-zone dt-gear">';
-    if (view.heroId) {
-      const c = this.card(view.heroId);
-      const name = c ? escapeHtml(c.name) : '';
-      html += `<div class="dt-card" data-id="${view.heroId}"><img src="${this.imgFor(view.heroId)}" alt="${name}" loading="lazy" draggable="false"></div>`;
-    }
-    for (const w of view.weapons) {
-      const c = this.card(w.id);
-      const name = c ? escapeHtml(c.name) : '';
-      html += `<div class="dt-card dt-small" data-id="${w.id}"><img src="${this.imgFor(w.id)}" alt="${name}" loading="lazy" draggable="false"></div>`;
-    }
-    for (const e of view.equipment) {
-      const c = this.card(e.id);
-      const name = c ? escapeHtml(c.name) : '';
-      const backCls = e.faceDown ? ' is-back' : '';
-      html += `<div class="dt-card dt-small${backCls}" data-id="${e.id}">`;
-      if (!e.faceDown) html += `<img src="${this.imgFor(e.id)}" alt="${name}" loading="lazy" draggable="false">`;
-      html += '</div>';
-    }
-    html += '</div>';
-
-    // Arsenal
-    html += '<div class="dt-zone dt-arsenal"><span class="dt-label">Arsenal</span>';
-    for (const a of view.arsenal) {
-      const c = this.card(a.id);
-      const name = c ? escapeHtml(c.name) : '';
-      const backCls = a.faceDown ? ' is-back' : '';
-      html += `<div class="dt-card${backCls}" data-id="${a.id}">`;
-      if (!a.faceDown) html += `<img src="${this.imgFor(a.id)}" alt="${name}" loading="lazy" draggable="false">`;
-      html += '</div>';
-    }
-    html += '</div>';
-
-    // Pitch
-    html += '<div class="dt-zone dt-pitch"><span class="dt-label">Pitch</span>';
-    for (const p of view.pitch) {
-      const c = this.card(p.id);
-      const name = c ? escapeHtml(c.name) : '';
-      html += `<div class="dt-card" data-id="${p.id}"><img src="${this.imgFor(p.id)}" alt="${name}" loading="lazy" draggable="false"></div>`;
-    }
-    html += '</div>';
-
-    // Deck
-    html += `<div class="dt-zone dt-pile"><span class="dt-label">Deck</span><b>${view.deckCount}</b></div>`;
-
-    // Graveyard
-    html += '<div class="dt-zone dt-pile dt-grave"><span class="dt-label">Graveyard</span>';
-    if (view.graveyard.length > 0) {
-      const top = view.graveyard[view.graveyard.length - 1];
-      const c = this.card(top.id);
-      const name = c ? escapeHtml(c.name) : '';
-      html += `<img src="${this.imgFor(top.id)}" alt="${name}" loading="lazy" draggable="false">`;
-    }
-    html += `<b>${view.graveyard.length}</b></div>`;
-
-    // Banished
-    html += `<div class="dt-zone dt-pile"><span class="dt-label">Banished</span><b>${view.banished.length}</b></div>`;
-
-    // Hand
-    html += `<div class="dt-zone dt-pile"><span class="dt-label">Hand</span><b>${view.handCount}</b></div>`;
-
-    html += '</div></div>';
-    root.innerHTML = html;
+  /** Shared render options for mat-layout. */
+  matOpts(interactive) {
+    return {
+      interactive,
+      imgFor: (id) => this.imgFor(id),
+      nameOf: (id) => this.card(id)?.name || 'Card',
+      pitchOf: (id) => Number(this.card(id)?.pitch) || 0,
+      esc: escapeHtml,
+    };
   }
 
   /** Clean up timers. */

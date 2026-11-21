@@ -143,6 +143,21 @@ async def main():
             checks["deckLoaded"] = False
             notes["deckLoaded"] = str(e)
 
+        # ---- 5b. matLaidOut: gear in its mat slots, open zones start empty ----
+        try:
+            gear = await A.evaluate("""() => {
+                const q = (s) => document.querySelectorAll('#dtable ' + s).length;
+                return { hero: q('.fm-hero .fm-hero-card'), weapon: q('.fm-wl .dt-card'), head: q('.fm-head .dt-card'), chest: q('.fm-chest .dt-card'),
+                         arms: q('.fm-arms .dt-card'), legs: q('.fm-legs .dt-card'), pitch: q('.fm-pitch .dt-card'), grave: q('.fm-grave .dt-card'),
+                         chain: q('.fm-chain .dt-card'), arsenal: q('.fm-arsenal .dt-card'), deckLabel: !!document.querySelector('#dtable .fm-deck .fm-n') };
+            }""")
+            notes["matLaidOut"] = gear
+            checks["matLaidOut"] = (gear["hero"] == 1 and gear["weapon"] >= 1 and gear["head"] >= 1 and gear["chest"] >= 1 and gear["arms"] >= 1
+                                    and gear["legs"] >= 1 and gear["pitch"] == 0 and gear["grave"] == 0 and gear["chain"] == 0 and gear["arsenal"] == 0 and gear["deckLabel"])
+        except Exception as e:
+            checks["matLaidOut"] = False
+            notes["matLaidOut"] = str(e)
+
         # ---- 6. openingHand ----
         try:
             await A.click('[data-dtp="drawup"]')
@@ -165,7 +180,7 @@ async def main():
             played_name = await first_card.locator("img").get_attribute("alt") or ""
             await first_card.scroll_into_view_if_needed()
             cb = await first_card.bounding_box()
-            ab = await A.locator(".dtp-arena").bounding_box()
+            ab = await A.locator("#dtable .fm-arena").bounding_box()
             sx, sy = cb["x"] + cb["width"] / 2, cb["y"] + cb["height"] / 2
             ex, ey = ab["x"] + ab["width"] / 2, ab["y"] + ab["height"] / 2
             await A.mouse.move(sx, sy)
@@ -176,7 +191,7 @@ async def main():
             checks["playToArena"] = False
             try:
                 for _ in range(20):
-                    n = await A.locator(".dtp-arena .dtp-card").count()
+                    n = await A.locator("#dtable .fm-arena .dtp-card").count()
                     if n == 1:
                         checks["playToArena"] = True
                         break
@@ -190,7 +205,7 @@ async def main():
         # ---- 8. remoteSeesPlay ----
         try:
             await B.wait_for_function(
-                "pid => { const el = document.querySelector('.tile[data-pid=\"'+pid+'\"] .dt-arena .dt-card img'); return !!el && (el.alt || '') === window.__played; }",
+                "pid => { const el = document.querySelector('.tile[data-pid=\"'+pid+'\"] .fm-arena .dt-card img'); return !!el && (el.alt || '') === window.__played; }",
                 arg=pa,
                 timeout=25000,
             ) if False else None
@@ -200,7 +215,7 @@ async def main():
             while asyncio.get_event_loop().time() < deadline:
                 try:
                     alt = await B.evaluate(
-                        "pid => { const el = document.querySelector('.tile[data-pid=\"'+pid+'\"] .dt-arena .dt-card img'); return el ? (el.alt || '') : null; }",
+                        "pid => { const el = document.querySelector('.tile[data-pid=\"'+pid+'\"] .fm-arena .dt-card img'); return el ? (el.alt || '') : null; }",
                         pa,
                     )
                     if alt == played_name:
@@ -237,7 +252,7 @@ async def main():
             deadline = asyncio.get_event_loop().time() + 20
             while asyncio.get_event_loop().time() < deadline:
                 try:
-                    n = await B.locator(f'.tile[data-pid="{pa}"] .dt-pitch .dt-card').count()
+                    n = await B.locator(f'.tile[data-pid="{pa}"] .fm-pitch .dt-card').count()
                     if n >= 1:
                         ok = True
                         break
@@ -285,7 +300,7 @@ async def main():
             while asyncio.get_event_loop().time() < deadline:
                 try:
                     exists = await B.evaluate(
-                        "pid => { const el = document.querySelector('.tile[data-pid=\"'+pid+'\"] .dt-arsenal .dt-card.is-back'); return !!el && !el.querySelector('img'); }",
+                        "pid => { const el = document.querySelector('.tile[data-pid=\"'+pid+'\"] .fm-arsenal .dt-card.is-back'); return !!el && !el.querySelector('img'); }",
                         pa,
                     )
                     if exists:
@@ -301,6 +316,35 @@ async def main():
         except Exception as e:
             checks["arsenalHidden"] = False
             notes["arsenalHidden"] = str(e)
+
+        # ---- 10b. Combat chain: play, opponent sees it, close chain -> graveyard ----
+        try:
+            await A.locator(".dtp-hand .dtp-card").first.click()
+            await A.wait_for_selector(".dtp-menu", timeout=10000)
+            await A.locator(".dtp-menu button", has_text="Combat chain").click()
+            ok = False
+            deadline = asyncio.get_event_loop().time() + 20
+            while asyncio.get_event_loop().time() < deadline:
+                if await B.locator(f'.tile[data-pid="{pa}"] .fm-chain .dt-card').count() >= 1:
+                    ok = True
+                    break
+                await asyncio.sleep(0.5)
+            checks["chainSeen"] = ok
+            await A.click('[data-dtp="closechain"]')
+            ok = False
+            deadline = asyncio.get_event_loop().time() + 20
+            while asyncio.get_event_loop().time() < deadline:
+                n_chain = await B.locator(f'.tile[data-pid="{pa}"] .fm-chain .dt-card').count()
+                n_grave = await B.locator(f'.tile[data-pid="{pa}"] .fm-grave .dt-card').count()
+                if n_chain == 0 and n_grave >= 1:
+                    ok = True
+                    break
+                await asyncio.sleep(0.5)
+            checks["closeChainToGraveyard"] = ok
+        except Exception as e:
+            checks["chainSeen"] = checks.get("chainSeen", False)
+            checks["closeChainToGraveyard"] = False
+            notes["chain"] = str(e)
 
         # ---- 11. logLine ----
         try:
@@ -340,7 +384,7 @@ async def main():
             while asyncio.get_event_loop().time() < deadline:
                 try:
                     alt = await C.evaluate(
-                        "pid => { const el = document.querySelector('.tile[data-pid=\"'+pid+'\"] .dt-arena .dt-card img'); return el ? (el.alt || '') : null; }",
+                        "pid => { const el = document.querySelector('.tile[data-pid=\"'+pid+'\"] .fm-arena .dt-card img'); return el ? (el.alt || '') : null; }",
                         pa,
                     )
                     if alt == played_name:
@@ -364,7 +408,7 @@ async def main():
             deadline = asyncio.get_event_loop().time() + 20
             while asyncio.get_event_loop().time() < deadline:
                 try:
-                    n = await A.locator(".dtp-arena .dtp-card").count()
+                    n = await A.locator("#dtable .fm-arena .dtp-card").count()
                     if n == 1:
                         ok = True
                         break
