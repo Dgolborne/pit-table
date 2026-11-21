@@ -185,7 +185,7 @@ async function enterRoom() {
     log: (text) => api('POST', `/api/games/${S.id}/action`, { type: 'log', text }, S.token)
       .then((res) => { if (res && res.seq) S.mesh?.broadcast({ t: 'seq', seq: res.seq }); })
       .catch(() => {}),
-    onPitch: () => syncDigitalPitch(),
+    onPitch: (info) => syncDigitalPitch(info),
     onDeckLoaded: (d) => {
       const c = S.cards.find((x) => x.id === d.heroId);
       if (c) setHero(c, true);
@@ -362,16 +362,23 @@ function renderDigitalMirrors() {
 }
 
 /** Push my digital pitch zone to the shared pitch tracker (keeps camera/manual "used"). */
-async function syncDigitalPitch() {
+async function syncDigitalPitch(info = {}) {
   const st = S.dtable?.st;
   if (!st) return;
+  // Spent this turn on already-closed combat chains (kept per game in localStorage; reset at end of turn).
+  const spentKey = `pit:dspent:${S.id}`;
+  let spent = 0;
+  try { spent = Number(localStorage.getItem(spentKey)) || 0; } catch (_) {}
+  if (info.endTurn) spent = 0;
+  if (info.closed) spent += Number(info.closed) || 0;
+  try { localStorage.setItem(spentKey, String(spent)); } catch (_) {}
   const cards = st.zones.pitch.map((uid) => S.dtable.card(st.cards[uid]?.id)).filter(Boolean)
     .slice(-20).map((c) => ({ name: c.name, pitch: c.pitch || 0 }));
   const gen = cards.reduce((a, c) => a + c.pitch, 0);
   // Resources spent = cost of the cards I put on the combat chain this turn.
   const chain = (st.zones.chain || []).map((uid) => S.dtable.card(st.cards[uid]?.id)).filter(Boolean)
     .slice(-20).map((c) => ({ name: c.name, cost: Math.max(0, Math.min(20, Number(c.cost) || 0)) }));
-  const used = Math.min(60, chain.reduce((a, c) => a + c.cost, 0));
+  const used = Math.min(60, spent + chain.reduce((a, c) => a + c.cost, 0));
   try {
     const res = await api('POST', `/api/games/${S.id}/action`, { type: 'pitch', op: 'set', gen: Math.min(60, gen), used, cards, chain }, S.token);
     if (res && res.seq) S.mesh?.broadcast({ t: 'seq', seq: res.seq });

@@ -1199,3 +1199,8 @@ html.fix-open { overflow: hidden; }
 .dt-mirror .fm-row { padding: 2px 4px; gap: 3px; }
 .dt-mirror .fm-row .dt-card { height: 90%; width: auto; aspect-ratio: 63 / 88; }
 .dt-mirror .fm-arena .dt-card { height: 42%; width: auto; aspect-ratio: 63 / 88; }
+
+/* Own mat: cap width by viewport height so mat + hand fit on a laptop screen */
+.dtp .fm { max-width: min(1100px, 84vh); }
+.dtp .fm-chain { min-height: clamp(54px, 7vh, 110px); }
+.dtp .fm-chain > .fm-label { font-size: clamp(12px, 1.6vw, 22px); }

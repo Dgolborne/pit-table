@@ -57,14 +57,18 @@ export class TablePanel {
           break;
         case 'endturn':
           this.table.act(B.pitchToBottom);
-          this.onPitch();
+          this.onPitch({ endTurn: true });
           this.render();
           break;
-        case 'closechain':
+        case 'closechain': {
+          // Remember what the closing chain cost, so "used" keeps counting it until the end of the turn.
+          const st0 = this.table.st;
+          const closed = (st0.zones.chain || []).reduce((a, uid) => a + (Number(this.table.card(st0.cards[uid]?.id)?.cost) || 0), 0);
           this.table.act(B.closeChain);
-          this.onPitch();
+          this.onPitch({ closed });
           this.render();
           break;
+        }
         case 'undo':
           this.table.act(B.undo);
           this.onPitch();
