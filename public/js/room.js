@@ -490,13 +490,12 @@ function heroStripHtml(seat, self) {
 const COMPACT_MQ = matchMedia('(max-width: 768px), (max-height: 500px) and (orientation: landscape)');
 const LANDSCAPE_MQ = matchMedia('(max-height: 500px) and (orientation: landscape)');
 
-/** The tile to show large: the one the viewer picked, else on compact screens the active player (or first other player). */
+/** The tile to show large: the one the viewer picked, else the active player (or the first other player). Default on every screen. */
 function effectiveFocus(occupied) {
   if (S.focusPid === 'none') return null;
   const pids = occupied.map(t => t.dataset.pid);
   if (S.focusPid && pids.includes(S.focusPid)) return S.focusPid;
-  const minTiles = LANDSCAPE_MQ.matches ? 2 : 3;
-  if (!COMPACT_MQ.matches || pids.length < minTiles) return null;
+  if (pids.length < 2) return null;
   if (S.turn?.current && pids.includes(S.turn.current)) return S.turn.current;
   return pids.find(p => p !== S.you?.pid) || pids[0];
 }
@@ -726,7 +725,10 @@ function onTileClick(e) {
   const hero = e.target.closest('.hero-chip');
   if (hero && hero.closest('.tile').dataset.pid === S.you?.pid) { S.cardUI?.openHeroPicker(); return; }
   const inv = e.target.closest('.invite-btn');
-  if (inv) copyInvite();
+  if (inv) { copyInvite(); return; }
+  // Spotlight: clicking a small tile in the side column makes it the large one.
+  const small = e.target.closest('#tiles.has-focus .tile[data-pid]:not(.is-focus)');
+  if (small && !e.target.closest('button, a, input, .tile-life, .dt-mirror .dt-card')) setFocus(small.dataset.pid);
 }
 
 function handleLifeDelta(btn, e) {

@@ -994,9 +994,12 @@ html.fix-open { overflow: hidden; }
 #tiles.has-focus .tile:not(.is-focus) .tile-focus { bottom: 30px; width: 36px; height: 36px; }
 @media (min-width: 769px) {
   /* Spotlight: other players in a column on the LEFT, the watched player large on the right. */
-  #tiles.has-focus { grid-template-columns: clamp(180px, 22%, 300px) minmax(0, 1fr); }
+  #tiles.has-focus { grid-template-columns: clamp(180px, 22%, 300px) minmax(0, 1fr);
+    grid-template-rows: repeat(var(--others), max-content) minmax(0, 1fr); overflow-y: auto; }
   #tiles.has-focus .tile { grid-column: 1; }
-  #tiles.has-focus .tile.is-focus { grid-column: 2; grid-row: 1 / -1; }
+  /* side column: normal tile shape, stacked from the top */
+  #tiles.has-focus .tile:not(.is-focus) { aspect-ratio: 4 / 3; height: auto; min-height: 0; cursor: pointer; }
+  #tiles.has-focus .tile.is-focus { grid-column: 2; grid-row: 1 / -1; min-height: 0; }
 }
 @media (max-width: 768px) {
   #tiles.has-focus .tile:not(.is-focus) .tile-life { display: grid; }

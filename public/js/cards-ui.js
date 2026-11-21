@@ -159,6 +159,7 @@ export class CardUI {
 
     video.addEventListener('click', (e) => {
       if (e.target.closest('.tile-life') || e.target.closest('.tile-top')) return;
+      if (tileEl.closest('#tiles.has-focus') && !tileEl.classList.contains('is-focus')) return; // small tile: click picks it as the large view
       const n = this._eventToVideoNorm(e, video, rotated());
       if (n) this.lookup(pid, n.nx, n.ny, 'pin', e.clientX, e.clientY);
     });
