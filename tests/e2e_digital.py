@@ -289,6 +289,31 @@ async def main():
             checks["pitchTracker"] = checks.get("pitchTracker", False)
             notes["pitch"] = str(e)
 
+        # ---- 9b. Mat colour: A picks red, own mat is solid colour (no texture), B's mirror shows red ----
+        try:
+            await A.locator('.dtp-mat[data-dtp-mat="red"]').click()
+            own = await A.evaluate("() => { const el = document.querySelector('#dtable .fm'); const cs = getComputedStyle(el); return { mat: el.dataset.mat, img: cs.backgroundImage, bg: cs.backgroundColor }; }")
+            checks["matColourOwn"] = own.get("mat") == "red" and own.get("img") == "none" and own.get("bg") == "rgb(90, 31, 34)"
+            notes["matColourOwn"] = str(own)
+            ok = False
+            deadline = asyncio.get_event_loop().time() + 20
+            while asyncio.get_event_loop().time() < deadline:
+                try:
+                    m = await B.evaluate("pid => document.querySelector('.tile[data-pid=\"'+pid+'\"] .fm')?.dataset.mat || null", pa)
+                    if m == "red":
+                        ok = True
+                        break
+                except Exception:
+                    pass
+                await asyncio.sleep(0.5)
+            checks["remoteSeesMatColour"] = ok
+            if not ok:
+                notes["remoteSeesMatColour"] = "B mirror mat not red"
+        except Exception as e:
+            checks["matColourOwn"] = checks.get("matColourOwn", False)
+            checks["remoteSeesMatColour"] = False
+            notes["matColour"] = str(e)
+
         # ---- 10. Arsenal face down ----
         try:
             await A.locator(".dtp-hand .dtp-card").first.click()
