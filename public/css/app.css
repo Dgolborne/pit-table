@@ -1097,3 +1097,23 @@ html.fix-open { overflow: hidden; }
   .dtp-bar .button { min-height: 40px; }
   .dtp-preview { width: 70vw; left: 15vw !important; top: 10vh !important; }
 }
+/* Digital table layout: own board sits under the seat tiles in the left column */
+.has-dtable .room { grid-template-rows: auto minmax(34vh, 1fr) auto auto; height: auto; min-height: 100vh; }
+.has-dtable #sidebar { grid-row: 2 / span 3; }
+#dtable { grid-column: 1; min-width: 0; }
+.has-dtable #tiles { min-height: 34vh; }
+@media (max-width: 900px) {
+  .has-dtable .room { grid-template-rows: auto auto auto auto; }
+  .has-dtable #sidebar { grid-row: auto; }
+  .has-dtable #tiles { min-height: 46vh; }
+}
+@media (max-width: 768px) {
+  .room[data-mtab]:not([data-mtab="table"]) #dtable { display: none; }
+}
+/* Mirror zone row: compact labels so piles never overlap */
+.dt-mirror .dt-row { flex-wrap: nowrap; overflow: hidden; gap: 4px; }
+.dt-mirror .dt-label { font-size: 8px; letter-spacing: 0; margin-bottom: 1px; white-space: nowrap; }
+.dt-mirror .dt-pile { min-width: 30px; flex: 0 0 auto; }
+.dt-mirror .dt-pile b { font-size: 12px; line-height: 1; }
+.dt-mirror .dt-gear { flex: 0 1 auto; overflow: hidden; }
+.dt-mirror .dt-arsenal, .dt-mirror .dt-pitch { flex-direction: column; align-items: center; flex: 0 0 auto; }

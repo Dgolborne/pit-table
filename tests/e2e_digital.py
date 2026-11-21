@@ -124,7 +124,7 @@ async def main():
             await A.click('[data-dtp="deck"]')
             await A.wait_for_selector("#dk-modal.is-active", timeout=10000)
             await A.fill("#dk-search", "Rhinar Blitz")
-            await A.wait_for_selector(".dk-item", timeout=10000)
+            await A.wait_for_selector(".dk-item:first-child:has-text('Rhinar')", timeout=10000)  # search filter applied
             await A.locator(".dk-item").first.click()
             # wait until '#dk-load' is enabled
             for _ in range(40):
