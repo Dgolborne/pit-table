@@ -1188,3 +1188,14 @@ html.fix-open { overflow: hidden; }
   .fm { gap: 3px; padding: 4px; }
   .fm-label { font-size: 7px; }
 }
+
+/* Mirror mat: rows/cols may shrink; cards size from slot height so the mat always fits the tile */
+.dt-mirror .fm { grid-template-rows: minmax(0, 1.1fr) repeat(3, minmax(0, 1fr)); grid-template-columns: repeat(7, minmax(0, 1fr)); overflow: hidden; }
+.dt-mirror .fm-slot, .dt-mirror .fm-arena { min-height: 0; overflow: hidden; aspect-ratio: auto; }
+.dt-mirror .dt-card { width: auto; }
+.dt-mirror .fm-slot > .dt-card, .dt-mirror .fm-hero-card, .dt-mirror .fm-deckback,
+.dt-mirror .fm .fm-stack, .dt-mirror .fm .fm-fan { height: 88%; width: auto; max-width: 94%; aspect-ratio: 63 / 88; }
+.dt-mirror .fm .fm-stack > .dt-card, .dt-mirror .fm .fm-fan > .dt-card { width: 100%; height: auto; }
+.dt-mirror .fm-row { padding: 2px 4px; gap: 3px; }
+.dt-mirror .fm-row .dt-card { height: 90%; width: auto; aspect-ratio: 63 / 88; }
+.dt-mirror .fm-arena .dt-card { height: 42%; width: auto; aspect-ratio: 63 / 88; }

@@ -216,6 +216,7 @@ export function resolveDeck(parsed, cards) {
       const pitches = new Set(cands.map((i) => cards[i].pitch));
       if (pitches.size > 1) out.ambiguous.push(line.raw);
     }
+    if ((cards[chosen].types || []).includes('Token')) continue;
     for (let q = 0; q < line.qty; q++) pushToBucket(chosen);
   }
 
@@ -249,6 +250,7 @@ export function deckFromPrecon(precon, cards) {
     const idx = idMap.get(p.id);
     if (p.img != null) out.imgs.set(idx, p.img);
 
+    if ((cards[idx].types || []).includes('Token')) continue; // tokens (e.g. Might) are made during play, not in the deck
     const cls = classify(cards[idx]);
     if (cls === 'hero') {
       if (out.hero == null) out.hero = idx;
