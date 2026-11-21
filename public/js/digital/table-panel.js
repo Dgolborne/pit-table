@@ -38,6 +38,14 @@ export class TablePanel {
 
     // Attach listeners once.
     this._onRootClick = (e) => {
+      const matBtn = e.target.closest('[data-dtp-mat]');
+      if (matBtn && this.root.contains(matBtn)) {
+        const m = matBtn.dataset.dtpMat;
+        try { localStorage.setItem('pit:dt:mat', m); } catch (err) {}
+        this.table.act(B.setMat, m);
+        this.render();
+        return;
+      }
       const btn = e.target.closest('[data-dtp]');
       if (!btn || !this.root.contains(btn)) return;
       const action = btn.dataset.dtp;
@@ -260,8 +268,9 @@ export class TablePanel {
     <button class="button" data-dtp="endturn" title="End of turn: pitched cards go to the bottom of your deck">Pitch → deck</button>
     <button class="button" data-dtp="undo" title="Undo (Z)">Undo</button>
     <button class="button is-ghost" data-dtp="deck">Deck…</button>
+    <span class="dtp-mats" role="group" aria-label="Mat colour">${B.MATS.map((m) => `<button class="dtp-mat${(st.mat || 'teal') === m ? ' is-on' : ''}" data-mat="${m}" data-dtp-mat="${m}" title="Mat: ${m}" aria-label="Mat colour ${m}"></button>`).join('')}</span>
   </div>
-  ${matHtml(modelFromState(st), this.table.matOpts(true))}
+  ${matHtml({ ...modelFromState(st), mat: st.mat }, this.table.matOpts(true))}
   <div class="dtp-hand" data-zone="hand"><span class="fm-label">Hand</span>${hand}</div>
 </div>`;
   }

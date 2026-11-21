@@ -51,6 +51,7 @@ export class DigitalTable {
    */
   loadDeck({ heroId, life, weapons, equipment, deck }, seed) {
     this.st = B.createBoard({ heroId, life, weapons, equipment, deck }, seed);
+    try { const m = localStorage.getItem('pit:dt:mat'); if (m) B.setMat(this.st, m); } catch (e) {}
     B.shuffle(this.st);
     this.gen = Date.now();
     this._changed();

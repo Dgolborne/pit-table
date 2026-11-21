@@ -202,7 +202,8 @@ export function matHtml(model, { interactive = false, imgFor, nameOf, pitchOf, e
   const heroId = model.heroId;
   const deckCount = Number(model.deckCount || 0);
 
-  return `<div class="fm${interactive ? ' fm-own' : ' fm-mirror'}">
+  const mat = /^[a-z]{1,12}$/.test(model.mat || '') ? model.mat : 'teal';
+  return `<div class="fm${interactive ? ' fm-own' : ' fm-mirror'}" data-mat="${mat}">
   ${slot('chain', 'Combat chain', 'chain', `<div class="fm-row">${chainHtml}</div>`)}
   ${slot('head', 'Head', 'equipment', stack(head), ' data-slot="head"')}
   <div class="fm-arena" data-zone="arena"><span class="fm-label">Arena</span>${arenaHtml}</div>

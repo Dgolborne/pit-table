@@ -4,6 +4,7 @@
 const ZONES = ['hand', 'deck', 'graveyard', 'banished', 'pitch', 'arsenal', 'weapons', 'equipment', 'arena', 'chain'];
 const HIDDEN = new Set(['hand', 'deck']);
 const SLOTS = ['head', 'chest', 'arms', 'legs', 'weaponL', 'weaponR'];
+const MATS = ['teal', 'green', 'blue', 'purple', 'red', 'black'];
 
 function clamp01(n) {
   if (typeof n !== 'number' || !Number.isFinite(n)) return 0.5;
@@ -61,6 +62,13 @@ export function createBoard({ heroId, life = 20, weapons = [], equipment = [], d
 }
 
 /** Mulberry32 PRNG step; returns float in [0,1). */
+/** Set playmat colour (cosmetic, not in undo history). Unknown keys fall back to teal. */
+export function setMat(state, key) {
+  state.mat = MATS.includes(key) ? key : 'teal';
+  state.v++;
+  return state;
+}
+
 export function rngNext(state) {
   let t = (state.rng += 0x6D2B79F5) >>> 0;
   t = Math.imul(t ^ (t >>> 15), t | 1);
@@ -239,7 +247,7 @@ export function undo(state) {
   const snap = state.history.pop();
   const prev = JSON.parse(snap);
   const v = state.v + 1;
-  Object.assign(state, prev, { history: state.history, v });
+  Object.assign(state, prev, { history: state.history, v, mat: state.mat });
   return state;
 }
 
@@ -265,7 +273,7 @@ export function publicView(state) {
   const chain = state.zones.chain.map(uid => ({ k: uid, id: state.cards[uid]?.id ?? null }));
 
   return {
-    v: state.v, heroId: state.heroId, life: state.life,
+    v: state.v, heroId: state.heroId, life: state.life, mat: MATS.includes(state.mat) ? state.mat : 'teal',
     weapons, equipment, arena, arsenal, pitch, graveyard, banished, chain,
     deckCount: state.zones.deck.length, handCount: state.zones.hand.length
   };
@@ -286,6 +294,7 @@ export function validateView(view, isKnownId) {
 
   const hid = view.heroId;
   out.heroId = (hid === null || (typeof hid === 'string' && isKnownId(hid))) ? hid : null;
+  out.mat = MATS.includes(view.mat) ? view.mat : 'teal';
 
   const arrFields = { weapons: 60, equipment: 60, arena: 80, arsenal: 60, pitch: 60, graveyard: 60, banished: 60, chain: 60 };
   for (const [field, cap] of Object.entries(arrFields)) {
@@ -340,4 +349,4 @@ export function cardOf(state, uid) {
   return state.cards[uid] ?? null;
 }
 
-export { ZONES, SLOTS };
+export { ZONES, SLOTS, MATS };
