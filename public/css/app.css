@@ -1037,3 +1037,63 @@ html.fix-open { overflow: hidden; }
 /* Ask-before-sharing prompt for camera stills */
 .share-ask { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 60; max-width: min(420px, calc(100vw - 32px)); box-shadow: 0 6px 24px rgba(0,0,0,.35); }
 .share-ask .button { min-height: 36px; }
+
+/* ---------- Digital card table (FaB) ---------- */
+.dtable { padding: 8px 12px 12px; }
+.dtable.is-hidden { display: none; }
+.dt-card { position: relative; width: 64px; aspect-ratio: 63 / 88; border-radius: 4px; overflow: hidden; background: #1b2430; box-shadow: 0 1px 4px rgba(0,0,0,.45); flex: 0 0 auto; }
+.dt-card img { width: 100%; height: 100%; object-fit: cover; display: block; user-select: none; -webkit-user-drag: none; }
+.dt-card.is-back { background: repeating-linear-gradient(45deg, #5a1d1d, #5a1d1d 6px, #3d1212 6px, #3d1212 12px); }
+.dtp .dt-card.is-back img { opacity: .45; }
+.dt-card.is-rot { transform: rotate(90deg); }
+.dt-count { position: absolute; right: 2px; bottom: 2px; min-width: 18px; padding: 0 4px; border-radius: 9px; background: #f5c542; color: #111; font: 700 11px/18px system-ui, sans-serif; text-align: center; }
+.dt-label { display: block; font-size: 10px; letter-spacing: .04em; text-transform: uppercase; color: rgba(255,255,255,.6); margin-bottom: 2px; }
+/* read-only mirror inside a seat tile */
+.tile.is-digital { background: radial-gradient(ellipse at center, #1f4a46 0%, #12302d 70%, #0c201e 100%); }
+.dt-mirror { position: absolute; inset: 0; }
+.dt-mirror .dt-mat { position: absolute; inset: 34px 6px 40px; display: flex; flex-direction: column; gap: 4px; }
+.dt-mirror .dt-arena { position: relative; flex: 1 1 auto; border: 1px dashed rgba(255,255,255,.12); border-radius: 6px; }
+.dt-mirror .dt-arena .dt-card { position: absolute; width: clamp(34px, 9%, 72px); transform: translate(-50%, -50%); }
+.dt-mirror .dt-arena .dt-card.is-rot { transform: translate(-50%, -50%) rotate(90deg); }
+.dt-mirror .dt-row { display: flex; gap: 6px; align-items: flex-end; overflow: hidden; }
+.dt-mirror .dt-zone { display: flex; gap: 2px; align-items: flex-end; min-width: 0; }
+.dt-mirror .dt-zone .dt-card { width: clamp(22px, 5vw, 40px); }
+.dt-mirror .dt-pile { flex-direction: column; align-items: center; font-size: 11px; color: #fff; }
+.dt-mirror .dt-pile img { width: 28px; border-radius: 3px; }
+.dt-mirror .dt-empty { position: absolute; inset: 0; display: grid; place-items: center; color: rgba(255,255,255,.65); font-size: 13px; }
+/* interactive own board */
+.dtp { background: radial-gradient(ellipse at center, #1f4a46 0%, #12302d 75%); border-radius: 10px; padding: 8px; color: #fff; }
+.dtp-empty { display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap; padding: 18px; }
+.dtp-bar { margin-bottom: 6px !important; }
+.dtp-arena { position: relative; height: clamp(180px, 34vh, 360px); border: 1px dashed rgba(255,255,255,.18); border-radius: 8px; }
+.dtp-arena .dt-card { position: absolute; transform: translate(-50%, -50%); width: clamp(56px, 7vw, 92px); }
+.dtp-arena .dt-card.is-rot { transform: translate(-50%, -50%) rotate(90deg); }
+.dtp-zones { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; align-items: flex-end; }
+.dtp-zone { min-height: 96px; min-width: 76px; padding: 4px; border-radius: 6px; background: rgba(0,0,0,.22); display: flex; gap: 4px; align-items: flex-end; flex-wrap: wrap; }
+.dtp-zone .dt-label { width: 100%; }
+.dtp-pile { flex-direction: column; align-items: center; justify-content: flex-end; }
+.dtp-pile b { font-size: 18px; }
+.dtp-gear .dt-card, .dtp-hero { width: 52px; }
+.dtp-hero { aspect-ratio: 63 / 88; border-radius: 4px; overflow: hidden; }
+.dtp-hero img { width: 100%; height: 100%; object-fit: cover; }
+.dtp-hand { display: flex; gap: 6px; overflow-x: auto; padding: 8px 2px 2px; min-height: 120px; margin-top: 8px; border-top: 1px solid rgba(255,255,255,.12); }
+.dtp-hand .dt-card { width: clamp(68px, 9vw, 104px); }
+.dtp-card { cursor: grab; touch-action: none; }
+.dtp-ghost { width: 80px; opacity: .85; transform: rotate(-4deg); }
+.dtp-menu { position: fixed; z-index: 1100; width: 200px; padding: 6px !important; display: flex; flex-direction: column; gap: 4px; }
+.dtp-preview { position: fixed; z-index: 1050; width: 260px; pointer-events: none; display: none; filter: drop-shadow(0 8px 24px rgba(0,0,0,.6)); }
+.dtp-preview.is-on { display: block; }
+.dtp-preview img { width: 100%; border-radius: 10px; }
+.dk-card { width: min(640px, calc(100vw - 32px)); }
+.dk-list { display: flex; flex-direction: column; gap: 4px; max-height: 40vh; overflow-y: auto; margin-top: 8px; }
+.dk-item { display: flex; gap: 8px; align-items: center; justify-content: space-between; text-align: left; padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(127,127,127,.3); background: transparent; color: inherit; cursor: pointer; min-height: 44px; }
+.dk-item b { flex: 1 1 auto; }
+.dk-item.is-selected { border-color: #485fc7; background: rgba(72,95,199,.15); }
+.dk-summary { margin-top: 10px; }
+.jp-modes .button { min-height: 40px; }
+@media (max-width: 768px) {
+  .dtp-arena { height: 38vh; }
+  .dtp-zone { min-width: 60px; min-height: 84px; }
+  .dtp-bar .button { min-height: 40px; }
+  .dtp-preview { width: 70vw; left: 15vw !important; top: 10vh !important; }
+}

@@ -28,6 +28,14 @@
         <label class="label" for="jp-password">Password</label>
         <input id="jp-password" class="input" type="password" maxlength="64" autocomplete="new-password">
       </div>
+      <div class="field">
+        <label class="label">How will you play?</label>
+        <div class="buttons has-addons jp-modes">
+          <button type="button" class="button is-small is-selected is-link" data-jp-mode="cam"><i data-lucide="video"></i>&nbsp;Camera</button>
+          <button type="button" class="button is-small" data-jp-mode="digital"><i data-lucide="layers"></i>&nbsp;Digital cards</button>
+        </div>
+        <p class="help pt-muted">Digital cards: no camera needed. Load a deck after you join.</p>
+      </div>
       <p id="jp-error" class="help is-danger"></p>
       <button id="jp-join" class="button btn-grad is-fullwidth">Take a seat</button>
       <button id="jp-spectate" class="button btn-ghost is-fullwidth mt-2">Spectate</button>
@@ -51,6 +59,7 @@
     </header>
 
     <main id="tiles" class="tiles-4"></main>
+    <section id="dtable" class="dtable is-hidden" aria-label="Your digital table"></section>
     <button id="drawer-toggle" class="drawer-toggle" title="Card, chat and controls" aria-label="Open panel"><i data-lucide="chevron-left"></i></button>
 
     <aside id="sidebar">
@@ -111,6 +120,7 @@
         <select id="sel-camera" title="Camera"></select>
       </div>
       <button id="ctl-rotate" class="ctrl" title="Rotate my camera 180°"><i data-lucide="rotate-cw"></i></button>
+      <button id="ctl-digital" class="ctrl" title="Play with digital cards"><i data-lucide="layers"></i></button>
       <button id="btn-hero" class="button btn-grad is-small"><i data-lucide="crown"></i> Choose hero</button>
       <span id="recog-status" class="pt-chip">Card recognition: off</span>
     </footer>

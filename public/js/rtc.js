@@ -15,13 +15,14 @@ export class Mesh {
    * @param {(pid:string, state:string)=>void} [opts.onPeerState]
    * @param {number} [opts.maxBitrate=1200000]
    */
-  constructor({ selfPid, iceServers = [], send, onTrack, onData, onPeerState, maxBitrate = 1200000 }) {
+  constructor({ selfPid, iceServers = [], send, onTrack, onData, onPeerState, onDataOpen, maxBitrate = 1200000 }) {
     this.selfPid = selfPid;
     this.iceServers = iceServers;
     this.send = send;
     this.onTrack = onTrack || (() => {});
     this.onData = onData || (() => {});
     this.onPeerState = onPeerState || (() => {});
+    this.onDataOpen = onDataOpen || (() => {}); // data channel (re)opened: send snapshots here
     this.maxBitrate = maxBitrate;
     this.peers = new Map();
     this.localStream = null;
@@ -65,6 +66,7 @@ export class Mesh {
       this._attachLocal(peer);
     }
 
+    dc.onopen = () => { try { this.onDataOpen(pid); } catch (_) {} };
     dc.onmessage = (e) => {
       try {
         const obj = JSON.parse(e.data);

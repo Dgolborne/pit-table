@@ -5,6 +5,8 @@ import { Mesh } from './rtc.js';
 import { CardUI } from './cards-ui.js';
 import { TurnsUI } from './turns-ui.js';
 import { clearMat, clearPitchSpot } from './mat.js';
+import { DigitalTable } from './digital/table-ui.js';
+import { TablePanel } from './digital/table-panel.js';
 
 const S = {
   id: '', token: '', you: null, game: null, seats: [], spectators: [], log: [], seq: -1,
@@ -93,6 +95,13 @@ async function boot() {
 async function showJoinPanel() {
   $('#jp-join').onclick = () => doJoin('player');
   $('#jp-spectate').onclick = () => doJoin('spectator');
+  document.querySelectorAll('[data-jp-mode]').forEach((b) => {
+    b.onclick = () => {
+      S.joinMode = b.dataset.jpMode === 'digital' ? 'digital' : 'cam';
+      document.querySelectorAll('[data-jp-mode]').forEach((x) => x.classList.toggle('is-selected', x === b));
+      document.querySelectorAll('[data-jp-mode]').forEach((x) => x.classList.toggle('is-link', x === b));
+    };
+  });
   $('#join-panel').classList.remove('is-hidden');
   $('#room').classList.add('is-hidden');
   const title = $('#jp-title'), meta = $('#jp-meta');
@@ -120,7 +129,7 @@ async function showJoinPanel() {
 async function doJoin(as) {
   const name = $('#jp-name').value.trim();
   if (!name) { toast('Enter your name'); return; }
-  const body = { pid: me().pid, name, as };
+  const body = { pid: me().pid, name, as, mode: S.joinMode || 'cam' };
   const proof = getToken(S.id) || S.prevToken;
   if (proof) body.token = proof;
   if ($('#jp-password-field').classList.contains('is-hidden') === false && $('#jp-password').value) {
@@ -148,7 +157,8 @@ async function enterRoom() {
   $('#room').classList.remove('is-hidden');
   await refreshState();
   S.cards = await loadCards();
-  if (S.you.role === 'player') await startCamera();
+  S.myMode = S.seats.find((s) => s.pid === S.you.pid)?.mode || 'cam';
+  if (S.you.role === 'player' && S.myMode !== 'digital') await startCamera();
   const { iceServers } = await api('GET', '/api/ice');
   S.mesh = new Mesh({
     selfPid: S.you.pid, iceServers,
@@ -160,7 +170,28 @@ async function enterRoom() {
     },
     onData: (pid, obj) => handleData(pid, obj),
     onPeerState: (pid, state) => { S.peerStates.set(pid, state); updateConnStatus(); },
+    onDataOpen: (pid) => S.dtable?.onDataOpen(pid),
   });
+  S.dtable = new DigitalTable({
+    gameId: S.id, selfPid: S.you.pid, cards: S.cards,
+    sendData: (pid, o) => S.mesh.sendData(pid, o),
+    broadcast: (o) => S.mesh.broadcast(o),
+    onChange: () => renderDigitalMirrors(),
+  });
+  S.dtable.onRemote = () => renderDigitalMirrors();
+  window.__dtable = S.dtable; // E2E hook
+  S.dpanel = new TablePanel({
+    root: $('#dtable'), table: S.dtable, cards: S.cards, toast,
+    log: (text) => api('POST', `/api/games/${S.id}/action`, { type: 'log', text }, S.token)
+      .then((res) => { if (res && res.seq) S.mesh?.broadcast({ t: 'seq', seq: res.seq }); })
+      .catch(() => {}),
+    onPitch: () => syncDigitalPitch(),
+    onDeckLoaded: (d) => {
+      const c = S.cards.find((x) => x.id === d.heroId);
+      if (c) setHero(c, true);
+    },
+  });
+  updateDigitalPanel();
   if (S.localStream) S.mesh.setLocalStream(S.localStream);
   S.cardUI = new CardUI({
     cards: S.cards, selfPid: S.you.pid,
@@ -307,7 +338,79 @@ function handleData(pid, obj) {
   if (!obj || typeof obj !== 'object') return;
   if (obj.t === 'seq' && obj.seq > S.seq) { refreshState(); return; }
   if (obj.t === 'life') { updateLifeDisplay(obj.pid, obj.life); return; }
+  if ((obj.t === 'board' || obj.t === 'board-req') && S.dtable?.handleData(pid, obj)) return;
   S.cardUI?.handleData(pid, obj);
+}
+
+/** Show my interactive board when my seat plays digital cards; re-render every digital tile mirror. */
+function updateDigitalPanel() {
+  const mine = S.seats.find((s) => s.pid === S.you?.pid);
+  const on = S.you?.role === 'player' && mine?.mode === 'digital';
+  const el = $('#dtable');
+  if (!el) return;
+  el.classList.toggle('is-hidden', !on);
+  document.documentElement.classList.toggle('has-dtable', on);
+  if (on && S.dpanel && !el.dataset.rendered) { S.dpanel.render(); el.dataset.rendered = '1'; }
+}
+
+function renderDigitalMirrors() {
+  if (!S.dtable) return;
+  document.querySelectorAll('.tile.is-digital[data-pid]').forEach((t) => {
+    const root = t.querySelector('.dt-mirror');
+    if (root) S.dtable.renderMirror(root, t.dataset.pid);
+  });
+}
+
+/** Push my digital pitch zone to the shared pitch tracker (keeps camera/manual "used"). */
+async function syncDigitalPitch() {
+  const st = S.dtable?.st;
+  if (!st) return;
+  const cards = st.zones.pitch.map((uid) => S.dtable.card(st.cards[uid]?.id)).filter(Boolean)
+    .slice(-20).map((c) => ({ name: c.name, pitch: c.pitch || 0 }));
+  const gen = cards.reduce((a, c) => a + c.pitch, 0);
+  const mine = S.seats.find((s) => s.pid === S.you?.pid);
+  const p = mine?.pitch || { used: 0, adj: { used: 0 } };
+  const used = Math.max(0, Math.min(60, (p.used || 0) - (p.adj?.used || 0)));
+  try {
+    const res = await api('POST', `/api/games/${S.id}/action`, { type: 'pitch', op: 'set', gen: Math.min(60, gen), used, cards, chain: [] }, S.token);
+    if (res && res.seq) S.mesh?.broadcast({ t: 'seq', seq: res.seq });
+  } catch (_) { /* not seated / no game started: tracker stays manual */ }
+}
+
+/** Seat tile for a player using digital cards: a read-only mirror of their board instead of video. */
+function buildDigitalTile(tile, seat) {
+  const self = seat.pid === S.you?.pid;
+  const isSpec = S.you?.role === 'spectator';
+  tile.className = 'tile is-digital' + (seat.life <= 5 ? ' low-life' : '');
+  tile.dataset.pid = seat.pid;
+  tile.dataset.seat = seat.seat;
+  tile.dataset.mode = 'digital';
+  tile.innerHTML = `
+    <div class="dt-mirror"></div>
+    <div class="tile-overlay">
+      <div class="tile-top">${tileTopHtml(seat, self)}</div>
+      <button class="tile-focus" title="Watch this player large"><i data-lucide="maximize-2"></i></button>
+      <div class="tile-hero">${heroStripHtml(seat, self)}</div>
+      <div class="tile-life" style="${isSpec ? 'display:none' : ''}">
+        <button class="life-minus">−</button>
+        <span class="life-value">${seat.life}</span>
+        <button class="life-plus">+</button>
+      </div>
+    </div>`;
+  S.dtable?.renderMirror(tile.querySelector('.dt-mirror'), seat.pid);
+}
+
+function updateDigitalTile(tile, seat) {
+  const self = seat.pid === S.you?.pid;
+  tile.classList.toggle('low-life', seat.life <= 5);
+  if (!S.lifeBatches.has(seat.pid)) tile.querySelector('.life-value').textContent = seat.life;
+  const topHtml = tileTopHtml(seat, self);
+  const top = tile.querySelector('.tile-top');
+  if (top.dataset.html !== topHtml) { top.innerHTML = topHtml; top.dataset.html = topHtml; }
+  const heroHtml = heroStripHtml(seat, self);
+  const strip = tile.querySelector('.tile-hero');
+  if (strip && strip.dataset.html !== heroHtml) { strip.innerHTML = heroHtml; strip.dataset.html = heroHtml; }
+  S.dtable?.renderMirror(tile.querySelector('.dt-mirror'), seat.pid);
 }
 
 async function refreshState() {
@@ -316,6 +419,7 @@ async function refreshState() {
   S.spectators = st.spectators; S.log = st.log; S.seq = st.seq; S.turn = st.turn || null;
   renderTopbar();
   renderTiles();
+  updateDigitalPanel();
   renderLog();
   renderPlayers();
   updateConnStatus();
@@ -344,6 +448,12 @@ function renderTiles() {
       tile = document.createElement('div');
       tiles.appendChild(tile);
     }
+    if (seat && seat.mode === 'digital') {
+      if (tile.dataset.pid === seat.pid && tile.dataset.mode === 'digital') updateDigitalTile(tile, seat);
+      else buildDigitalTile(tile, seat);
+      continue;
+    }
+    if (tile.dataset.mode) delete tile.dataset.mode;
     if (seat && tile.dataset.pid === seat.pid && tile.querySelector('video')) updateOccupiedTile(tile, seat);
     else if (seat) buildOccupiedTile(tile, seat);
     else buildEmptyTile(tile);
@@ -542,7 +652,22 @@ async function safetyRefresh() {
   S.timers.safety = setTimeout(safetyRefresh, 15000);
 }
 
+/** Switch my seat between camera and digital cards (reload re-runs setup: camera or no camera). */
+async function toggleSeatMode() {
+  const mode = S.myMode === 'digital' ? 'cam' : 'digital';
+  try {
+    await api('POST', `/api/games/${S.id}/action`, { type: 'mode', mode }, S.token);
+    location.reload();
+  } catch (e) { toast(e.message); }
+}
+
 function bindControls() {
+  const md = $('#ctl-digital');
+  if (md) {
+    md.classList.toggle('is-hidden', S.you?.role !== 'player');
+    md.title = S.myMode === 'digital' ? 'Switch to camera' : 'Play with digital cards';
+    md.onclick = toggleSeatMode;
+  }
   const tiles = $('#tiles');
   tiles.addEventListener('click', onTileClick);
   tiles.addEventListener('dblclick', (e) => {

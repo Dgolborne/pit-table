@@ -370,3 +370,30 @@ test(`feedback rejects oversized frame ${runId}`, async () => {
   }, hostToken);
   assert.ok(r.status === 400 || r.status === 413, `expected 400 or 413, got ${r.status}`);
 });
+
+test(`digital seat mode + log ${runId}`, async () => {
+  const hostPid = pid();
+  const g = await api('POST', '/api/games', { format: 'Blitz', language: 'English', visibility: 'private', seatLimit: 2, playerName: 'DigiHost', pid: hostPid, mode: 'digital' });
+  assert.equal(g.status, 201);
+  const tok = g.json.token;
+  const j = await api('POST', `/api/games/${g.json.id}/join`, { pid: pid(), name: 'CamGuest', as: 'player' });
+  assert.equal(j.status, 200);
+  let st = await api('GET', `/api/games/${g.json.id}/state`, undefined, tok);
+  assert.equal(st.json.seats.find(s => s.pid === hostPid).mode, 'digital');
+  assert.equal(st.json.seats.find(s => s.pid !== hostPid).mode, 'cam');
+
+  const sw = await api('POST', `/api/games/${g.json.id}/action`, { type: 'mode', mode: 'cam' }, j.json.token);
+  assert.equal(sw.status, 200);
+  const bad = await api('POST', `/api/games/${g.json.id}/action`, { type: 'mode', mode: 'vr' }, tok);
+  assert.equal(bad.status, 400);
+
+  const lg = await api('POST', `/api/games/${g.json.id}/action`, { type: 'log', text: 'plays Wrecker Romp <b>' }, tok);
+  assert.equal(lg.status, 200);
+  st = await api('GET', `/api/games/${g.json.id}/state`, undefined, tok);
+  const entry = st.json.log.find(e => e.kind === 'play');
+  assert.ok(entry && entry.text.startsWith('DigiHost plays Wrecker Romp'));
+
+  const spec = await api('POST', `/api/games/${g.json.id}/join`, { pid: pid(), name: 'Watcher', as: 'spectator' });
+  const specLog = await api('POST', `/api/games/${g.json.id}/action`, { type: 'log', text: 'plays X' }, spec.json.token);
+  assert.equal(specLog.status, 403);
+});
