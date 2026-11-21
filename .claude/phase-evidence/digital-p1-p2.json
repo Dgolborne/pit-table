@@ -1,0 +1,1 @@
+{"phase":"digital-p1-p2","date":"2026-11-20","tests":"node --test tests/digital.test.mjs","result":"11/11 pass","files":["scripts/export-precons.mjs","public/data/precons.json","public/js/digital/decks.js","public/js/digital/board.js","tests/digital.test.mjs"]}
