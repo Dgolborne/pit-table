@@ -1117,3 +1117,9 @@ html.fix-open { overflow: hidden; }
 .dt-mirror .dt-pile b { font-size: 12px; line-height: 1; }
 .dt-mirror .dt-gear { flex: 0 1 auto; overflow: hidden; }
 .dt-mirror .dt-arsenal, .dt-mirror .dt-pitch { flex-direction: column; align-items: center; flex: 0 0 auto; }
+
+/* Keep hand on screen on ~900px-tall desktops */
+.has-dtable .dtp-arena { height: clamp(150px, 24vh, 300px); }
+.dtp-zone { min-height: 84px; }
+.dtp-hand { min-height: 100px; }
+.dtp-hand .dt-card { width: clamp(60px, 6.5vw, 96px); }

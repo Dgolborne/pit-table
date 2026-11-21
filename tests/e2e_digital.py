@@ -163,6 +163,7 @@ async def main():
         try:
             first_card = A.locator(".dtp-hand .dtp-card").first
             played_name = await first_card.locator("img").get_attribute("alt") or ""
+            await first_card.scroll_into_view_if_needed()
             cb = await first_card.bounding_box()
             ab = await A.locator(".dtp-arena").bounding_box()
             sx, sy = cb["x"] + cb["width"] / 2, cb["y"] + cb["height"] / 2
