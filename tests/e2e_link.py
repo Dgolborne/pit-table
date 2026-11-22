@@ -216,6 +216,11 @@ async def main():
         # ---- 4. linkedLifeChange ----
         try:
             before = await phone.evaluate(f"() => {{ const s = window.__pit.seats; for (const k in s) if (s[k].pid === '{pp}') return s[k].life; return null; }}")
+            # Spotlight the linked seat on Desk (default spotlight is the other player).
+            dt = desk.locator(f'.tile[data-pid="{pp}"]')
+            if not await dt.evaluate("el => el.classList.contains('is-focus')"):
+                await dt.locator(".tile-focus").click()
+                await asyncio.sleep(0.5)
             await desk.locator(f'.tile[data-pid="{pp}"] .life-plus').click()
             deadline = asyncio.get_event_loop().time() + 15
             ok = False
