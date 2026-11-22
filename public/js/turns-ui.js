@@ -1,5 +1,5 @@
 import { escapeHtml } from './api.js';
-import { loadMat, MatOverlay, calibrate, ZoneTracker, zoneToVideo, ZONES, loadPitchSpot, savePitchSpot, saveMat, pickPoint } from './mat.js';
+import { loadMat, MatOverlay, calibrate, ZoneTracker, zoneToVideo, ZONES, loadPitchSpot, savePitchSpot, saveMat, pickPoint, zoneWidthNorm, isQuadMat } from './mat.js';
 
 export class TurnsUI {
   constructor({ S, act, toast, recognizeSelf, scanSelf, cards, sendTo, isLocalCam, targetPid }) {
@@ -271,7 +271,8 @@ export class TurnsUI {
     // Start button visibility
     const btnStart = document.getElementById('btn-start');
     if (btnStart) {
-      const show = !isSpectator && isHost && S.you?.role === 'player';
+      const hostSeated = (S.seats || []).some((s) => s.pid === S.game?.hostPid);
+      const show = !isSpectator && (isHost || !hostSeated) && S.you?.role === 'player';
       btnStart.style.display = show ? '' : 'none';
       if (show) {
         const label = turn ? 'Restart' : 'Start game';
@@ -351,7 +352,7 @@ export class TurnsUI {
     }
 
     // Watcher
-    const active = this.autoPitch && (this.mat || this.pitchSpot) && turn && turn.current === me && S.you?.role === 'player' && !S.linked;
+    const active = this.autoPitch && (this.mat || this.pitchSpot) && (!turn || turn.current === me) && S.you?.role === 'player' && !S.linked; // no game started yet: always count pitch
     this.watcher.setMat(this.mat);
     this.watcher.setPitchSpot(this.pitchSpot);
     this.watcher.setActive(active);
@@ -367,8 +368,12 @@ export class TurnsUI {
     const inUnit = (a) => Array.isArray(a) && a.length === 2 && a.every((v) => Number.isFinite(v) && v >= 0 && v <= 1);
     if (msg.t === 'mat-set') {
       const m = msg.m;
-      if (!m || !inUnit(m.tl) || !inUnit(m.br) || !(m.tl[0] < m.br[0]) || !(m.tl[1] < m.br[1])) return true;
-      const mat = { tl: [m.tl[0], m.tl[1]], br: [m.br[0], m.br[1]] };
+      let mat;
+      if (m && isQuadMat(m)) {
+        mat = { tl: [m.quad[0][0], m.quad[0][1]], br: [m.quad[2][0], m.quad[2][1]], quad: m.quad.map((p) => [p[0], p[1]]) };
+      } else if (m && inUnit(m.tl) && inUnit(m.br) && m.tl[0] < m.br[0] && m.tl[1] < m.br[1]) {
+        mat = { tl: [m.tl[0], m.tl[1]], br: [m.br[0], m.br[1]] };
+      } else return true;
       saveMat(mat);
       this.mat = mat;
       this.watcher.setMat(mat);
@@ -404,8 +409,7 @@ export class TurnsUI {
 
   _zoneCardWNorm() {
     if (!this.mat) return undefined;
-    const zone = zoneToVideo(this.mat, ZONES.pitch);
-    return zone.x1 - zone.x0;
+    return zoneWidthNorm(this.mat, 'pitch');
   }
 
   _autoPitch(c) {
@@ -420,8 +424,7 @@ export class TurnsUI {
     if (!tile) return undefined;
     const video = tile.querySelector('video');
     if (!video || !video.videoWidth) return undefined;
-    const zone = zoneToVideo(this.mat, ZONES.pitch);
-    return (zone.x1 - zone.x0) * video.videoWidth;
+    return zoneWidthNorm(this.mat, 'pitch') * video.videoWidth;
   }
 
   showOverlay(ms) {

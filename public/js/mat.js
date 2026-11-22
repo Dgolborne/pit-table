@@ -41,6 +41,84 @@ export const ZONE_LABELS = {
 const LS_KEY = 'pit:mat';
 
 /**
+ * Return the quad for a mat, falling back to axis-aligned from tl/br.
+ * @param {{tl:[number,number], br:[number,number], quad?:[number,number][]}} mat
+ * @returns {[number,number][]}
+ */
+export function matQuad(mat) {
+  if (mat.quad && Array.isArray(mat.quad) && mat.quad.length === 4 &&
+      mat.quad.every(p => Array.isArray(p) && p.length === 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]))) {
+    return mat.quad;
+  }
+  const [tlx, tly] = mat.tl;
+  const [brx, bry] = mat.br;
+  return [[tlx, tly], [brx, tly], [brx, bry], [tlx, bry]];
+}
+
+/**
+ * Compute a homography from the unit square to quad q.
+ * @param {[number,number][]} q - four corners TL, TR, BR, BL
+ * @returns {(u:number, v:number) => [number,number]}
+ */
+export function squareToQuad(q) {
+  const [[x0,y0],[x1,y1],[x2,y2],[x3,y3]] = q;
+  const dx1 = x1 - x2, dx2 = x3 - x2, dy1 = y1 - y2, dy2 = y3 - y2;
+  const sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3;
+  let g = 0, h = 0;
+  if (Math.abs(sx) > 1e-12 || Math.abs(sy) > 1e-12) {
+    const den = dx1 * dy2 - dx2 * dy1;
+    if (Math.abs(den) > 1e-12) {
+      g = (sx * dy2 - dx2 * sy) / den;
+      h = (dx1 * sy - sx * dy1) / den;
+    }
+  }
+  const a = x1 - x0 + g * x1, b = x3 - x0 + h * x3, c = x0;
+  const d = y1 - y0 + g * y1, e = y3 - y0 + h * y3, f = y0;
+  return (u, v) => {
+    const w = g * u + h * v + 1;
+    return [(a * u + b * v + c) / w, (d * u + e * v + f) / w];
+  };
+}
+
+/**
+ * Map normalized mat coords to normalized video coords.
+ * @param {{tl:[number,number], br:[number,number], quad?:[number,number][]}} mat
+ * @param {number} u
+ * @param {number} v
+ * @returns {[number,number]}
+ */
+export function matToVideo(mat, u, v) {
+  return squareToQuad(matQuad(mat))(u, v);
+}
+
+/**
+ * Map a zone rect to its four video-space corners.
+ * @param {{tl:[number,number], br:[number,number], quad?:[number,number][]}} mat
+ * @param {{x0:number,y0:number,x1:number,y1:number}} zone
+ * @returns {[number,number][]}
+ */
+export function zoneQuad(mat, zone) {
+  const map = squareToQuad(matQuad(mat));
+  return [
+    map(zone.x0, zone.y0),
+    map(zone.x1, zone.y0),
+    map(zone.x1, zone.y1),
+    map(zone.x0, zone.y1),
+  ];
+}
+
+/**
+ * Check whether a mat object has a valid quad.
+ * @param {any} m
+ * @returns {boolean}
+ */
+export function isQuadMat(m) {
+  if (!m || !Array.isArray(m.quad) || m.quad.length !== 4) return false;
+  return m.quad.every(p => Array.isArray(p) && p.length === 2 &&
+    Number.isFinite(p[0]) && Number.isFinite(p[1]) && p[0] >= 0 && p[0] <= 1 && p[1] >= 0 && p[1] <= 1);
+}
+
+/**
  * Load the stored mat calibration.
  * @returns {{tl:[number,number], br:[number,number]}|null}
  */
@@ -78,21 +156,14 @@ export function savePitchSpot(p) { try { localStorage.setItem(SPOT_KEY, JSON.str
 export function clearPitchSpot() { try { localStorage.removeItem(SPOT_KEY); } catch {} }
 
 /**
- * Map a normalized mat zone rect to normalized VIDEO coords via linear map
- * p = tl + (br - tl) * (u, v), then min/max so it works when the mat is upside down.
- * @param {{tl:[number,number], br:[number,number]}} mat
+ * Map a normalized mat zone rect to a bounding box in normalized VIDEO coords.
+ * Perspective-aware: uses the homography from matQuad, then min/max.
+ * @param {{tl:[number,number], br:[number,number], quad?:[number,number][]}} mat
  * @param {{x0:number,y0:number,x1:number,y1:number}} zone
  * @returns {{x0:number,y0:number,x1:number,y1:number}}
  */
 export function zoneToVideo(mat, zone) {
-  const [tlx, tly] = mat.tl;
-  const [brx, bry] = mat.br;
-  const pts = [
-    [zone.x0, zone.y0],
-    [zone.x1, zone.y0],
-    [zone.x0, zone.y1],
-    [zone.x1, zone.y1],
-  ].map(([u, v]) => [tlx + (brx - tlx) * u, tly + (bry - tly) * v]);
+  const pts = zoneQuad(mat, zone);
   const xs = pts.map(p => p[0]);
   const ys = pts.map(p => p[1]);
   return {
@@ -103,15 +174,29 @@ export function zoneToVideo(mat, zone) {
 
 /**
  * Center of a zone in normalized VIDEO coords.
- * @param {{tl:[number,number], br:[number,number]}} mat
+ * @param {{tl:[number,number], br:[number,number], quad?:[number,number][]}} mat
  * @param {string} key
  * @returns {[number, number]}
  */
 export function zoneCenter(mat, key) {
   const z = ZONES[key];
   if (!z) return [0.5, 0.5];
-  const v = zoneToVideo(mat, z);
-  return [(v.x0 + v.x1) / 2, (v.y0 + v.y1) / 2];
+  return matToVideo(mat, (z.x0 + z.x1) / 2, (z.y0 + z.y1) / 2);
+}
+
+/**
+ * Horizontal width of a zone in normalized video x at the vertical midpoint.
+ * @param {{tl:[number,number], br:[number,number], quad?:[number,number][]}} mat
+ * @param {string} key
+ * @returns {number}
+ */
+export function zoneWidthNorm(mat, key) {
+  const z = ZONES[key];
+  if (!z) return 0;
+  const ym = (z.y0 + z.y1) / 2;
+  const [x0] = matToVideo(mat, z.x0, ym);
+  const [x1] = matToVideo(mat, z.x1, ym);
+  return Math.abs(x1 - x0);
 }
 
 /**
@@ -204,33 +289,37 @@ export class MatOverlay {
       return [c.x + x * c.w, c.y + y * c.h];
     };
 
-    for (const key of Object.keys(ZONES)) {
-      const v = zoneToVideo(mat, ZONES[key]);
-      const [x0, y0] = toPx(v.x0, v.y0);
-      const [x1, y1] = toPx(v.x1, v.y1);
-      const rx = Math.min(x0, x1), ry = Math.min(y0, y1);
-      const rw = Math.abs(x1 - x0), rh = Math.abs(y1 - y0);
-      const isHi = key === highlight;
-      const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-      rect.setAttribute('x', rx);
-      rect.setAttribute('y', ry);
-      rect.setAttribute('width', rw);
-      rect.setAttribute('height', rh);
-      if (isHi) {
-        rect.setAttribute('stroke', '#a855f7');
-        rect.setAttribute('stroke-width', '2');
-        rect.setAttribute('fill', 'rgba(168,85,247,.12)');
-      } else {
-        rect.setAttribute('stroke', 'rgba(255,255,255,.35)');
-        rect.setAttribute('stroke-width', '1');
-        rect.setAttribute('stroke-dasharray', '4 3');
-        rect.setAttribute('fill', 'none');
-      }
-      svg.appendChild(rect);
+    // Mat outline polygon
+    const matPts = matQuad(mat).map(([nx, ny]) => toPx(nx, ny));
+    const matOutline = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+    matOutline.setAttribute('points', matPts.map(p => p[0] + ',' + p[1]).join(' '));
+    matOutline.setAttribute('stroke', 'rgba(250,204,21,.8)');
+    matOutline.setAttribute('stroke-width', '2');
+    matOutline.setAttribute('fill', 'none');
+    svg.appendChild(matOutline);
 
+    for (const key of Object.keys(ZONES)) {
+      const pts = zoneQuad(mat, ZONES[key]).map(([nx, ny]) => toPx(nx, ny));
+      const isHi = key === highlight;
+      const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+      poly.setAttribute('points', pts.map(p => p[0] + ',' + p[1]).join(' '));
+      if (isHi) {
+        poly.setAttribute('stroke', '#a855f7');
+        poly.setAttribute('stroke-width', '2');
+        poly.setAttribute('fill', 'rgba(168,85,247,.12)');
+      } else {
+        poly.setAttribute('stroke', 'rgba(255,255,255,.35)');
+        poly.setAttribute('stroke-width', '1');
+        poly.setAttribute('stroke-dasharray', '4 3');
+        poly.setAttribute('fill', 'none');
+      }
+      svg.appendChild(poly);
+
+      const minX = Math.min(...pts.map(p => p[0]));
+      const minY = Math.min(...pts.map(p => p[1]));
       const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-      label.setAttribute('x', rx + 3);
-      label.setAttribute('y', ry + 11);
+      label.setAttribute('x', minX + 3);
+      label.setAttribute('y', minY + 11);
       label.setAttribute('font-size', '10px');
       label.setAttribute('fill', 'white');
       label.setAttribute('opacity', '.7');
@@ -244,9 +333,9 @@ export class MatOverlay {
 }
 
 /**
- * Interactive two-click mat calibration.
+ * Interactive four-click mat calibration (TL, TR, BR, BL corners).
  * @param {HTMLElement} tileEl
- * @param {{isRotated: () => boolean, onDone?: (m:{tl:[number,number],br:[number,number]})=>void, onCancel?: ()=>void}} opts
+ * @param {{isRotated: () => boolean, onDone?: (m:{tl:[number,number],br:[number,number],quad:[number,number][]})=>void, onCancel?: ()=>void}} opts
  * @returns {() => void} cancel function
  */
 export function calibrate(tileEl, { isRotated, onDone, onCancel, save = true }) {
@@ -265,11 +354,16 @@ export function calibrate(tileEl, { isRotated, onDone, onCancel, save = true }) 
 
   let clicks = [];
   let done = false;
+  const dots = [];
 
   function setStep(n) {
-    stepEl.textContent = n === 1
-      ? 'Click the TOP-LEFT corner of your mat (Combat Chain side up)'
-      : 'Click the BOTTOM-RIGHT corner';
+    const texts = {
+      1: 'Click the TOP-LEFT corner of your mat (Combat Chain edge is the top)',
+      2: 'Click the TOP-RIGHT corner',
+      3: 'Click the BOTTOM-RIGHT corner',
+      4: 'Click the BOTTOM-LEFT corner',
+    };
+    stepEl.textContent = `Step ${n}/4: ${texts[n]}`;
   }
   setStep(1);
 
@@ -284,10 +378,29 @@ export function calibrate(tileEl, { isRotated, onDone, onCancel, save = true }) 
     const p = clientToVideoNorm(tileEl, vw, vh, isRotated(), e.clientX, e.clientY);
     if (!p) return;
     clicks.push(p);
-    if (clicks.length === 1) { setStep(2); return; }
+
+    // Add marker dot
+    const r = tileEl.getBoundingClientRect();
+    const c = contentRect(tileEl, vw, vh);
+    let nx = p[0], ny = p[1];
+    if (isRotated()) { nx = 1 - nx; ny = 1 - ny; }
+    const px = c.x + nx * c.w;
+    const py = c.y + ny * c.h;
+    const dot = document.createElement('div');
+    dot.className = 'calib-dot';
+    Object.assign(dot.style, {
+      position: 'absolute', width: '10px', height: '10px', borderRadius: '50%',
+      background: '#facc15', border: '2px solid #111',
+      left: (px - 5) + 'px', top: (py - 5) + 'px',
+      zIndex: '6', pointerEvents: 'none',
+    });
+    tileEl.appendChild(dot);
+    dots.push(dot);
+
+    if (clicks.length < 4) { setStep(clicks.length + 1); return; }
     done = true;
-    const m = { tl: clicks[0], br: clicks[1] };
-    if (save) saveMat(m); // false when calibrating another player's camera
+    const m = { tl: clicks[0], br: clicks[2], quad: clicks.slice(0, 4) };
+    if (save) saveMat(m);
     cleanup();
     if (onDone) onDone(m);
   }
@@ -306,6 +419,8 @@ export function calibrate(tileEl, { isRotated, onDone, onCancel, save = true }) 
   function cleanup() {
     video.removeEventListener('click', onClick, true);
     document.removeEventListener('keydown', onKey);
+    for (const d of dots) { if (d.parentNode) d.parentNode.removeChild(d); }
+    dots.length = 0;
     if (banner.parentNode) banner.parentNode.removeChild(banner);
   }
 
