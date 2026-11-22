@@ -76,8 +76,16 @@ const pending = [];
 let busy = false;
 
 function enqueueRecognize(msg) {
-  pending.push(msg);
-  while (pending.length > 2) post({ type: 'result', id: pending.shift().id, error: 'dropped' });
+  // Clicks (recognize) jump ahead of pitch scans; only the newest scan waits.
+  const drop = (m) => post({ type: m.type === 'scan' ? 'scanResult' : 'result', id: m.id, error: 'dropped' });
+  if (msg.type === 'scan') {
+    for (let i = pending.length - 1; i >= 0; i--) if (pending[i].type === 'scan') drop(pending.splice(i, 1)[0]);
+    pending.push(msg);
+  } else {
+    const at = pending.findIndex((m) => m.type === 'scan');
+    pending.splice(at < 0 ? pending.length : at, 0, msg);
+  }
+  while (pending.length > 3) drop(pending.pop());
   pump();
 }
 

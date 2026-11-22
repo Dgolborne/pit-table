@@ -8,6 +8,12 @@ import { clearMat, clearPitchSpot } from './mat.js';
 import { DigitalTable } from './digital/table-ui.js';
 import { TablePanel } from './digital/table-panel.js';
 import { initMirrorZoom } from './digital/card-zoom.js';
+import { detectPhoneCam, setPhoneCam, watchDeviceOrientation, trackMismatchesScreen, isPortraitScreen, focusAt, cameraControls, setFocusDistance, setZoom, showFocusRing } from './phone-cam.js';
+
+/** Phone used as a webcam: only my own camera + camera/mic/mat setup; no card recognition. */
+const PHONE_CAM = detectPhoneCam();
+/** Camera-only view applies to seated camera players (not spectators); a phone playing digital cards keeps its board. */
+const phoneCam = () => PHONE_CAM && S.you?.role === 'player' && S.myMode !== 'digital';
 
 const S = {
   id: '', token: '', you: null, game: null, seats: [], spectators: [], log: [], seq: -1,
@@ -227,6 +233,7 @@ async function enterRoom() {
   renderTiles();
   startLoops();
   // ?norecog=1 skips loading the recognizer (low-power devices / load tests)
+  // Phones keep the recognizer (pitch tracking + full-res answers for other players) but never show guesses.
   if (!new URLSearchParams(location.search).has('norecog')) setTimeout(() => S.cardUI?.startRecognizer(), 1500);
   bindControls();
   icons();
@@ -238,10 +245,7 @@ async function startCamera() {
   const tryOpts = (video) => ({ ...base, video });
   let stream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia(tryOpts({
-      width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 24 }, aspectRatio: { ideal: 16 / 9 },
-      deviceId: saved ? { exact: saved } : undefined,
-    }));
+    stream = await navigator.mediaDevices.getUserMedia(tryOpts(videoConstraints(saved)));
   } catch {
     try { stream = await navigator.mediaDevices.getUserMedia(tryOpts(true)); }
     catch {
@@ -255,10 +259,75 @@ async function startCamera() {
   S.rawStream = stream;
   applyOrientation(initialRotation(vt));
   populateCameras();
+  refreshCamControls();
+  if (phoneCam() && !S.orientUnsub) {
+    S.orientUnsub = watchDeviceOrientation(async () => {
+      const t = S.rawStream?.getVideoTracks()[0];
+      if (!t) return;
+      if (S.camRot) applyOrientation(0);
+      if (trackMismatchesScreen(t)) await openCamera(t.getSettings?.().deviceId || localStorage.getItem('pit:cam'));
+    });
+  }
+}
+
+/** Camera constraints for the current device and orientation. */
+function videoConstraints(deviceId) {
+  const tall = phoneCam() && isPortraitScreen();
+  return {
+    width: { ideal: tall ? 1080 : 1920 },
+    height: { ideal: tall ? 1920 : 1080 },
+    frameRate: { ideal: 24 },
+    deviceId: deviceId ? { exact: deviceId } : undefined,
+  };
+}
+
+/** Show or hide the zoom/focus sliders based on what the current camera supports. */
+function refreshCamControls() {
+  const t = S.rawStream?.getVideoTracks()[0];
+  const c = t ? cameraControls(t) : { focus: null, zoom: null };
+  for (const [key, setter] of [['zoom', setZoom], ['focus', setFocusDistance]]) {
+    const wrap = document.getElementById('wrap-' + key);
+    const rng = document.getElementById('rng-' + key);
+    if (!wrap || !rng) continue;
+    wrap.classList.toggle('is-hidden', !c[key]);
+    if (c[key]) {
+      rng.min = c[key].min;
+      rng.max = c[key].max;
+      rng.step = c[key].step;
+      rng.value = c[key].value;
+      rng.oninput = () => setter(S.rawStream?.getVideoTracks()[0], Number(rng.value));
+    }
+  }
+}
+
+/** Tap-to-focus: map the click to normalized video coords and ask the camera to focus there. */
+async function tapToFocus(e, tile) {
+  const v = tile.querySelector('video');
+  const t = S.rawStream?.getVideoTracks()[0];
+  if (!v || !t || !v.videoWidth) return;
+  const rect = v.getBoundingClientRect();
+  const vw = v.videoWidth, vh = v.videoHeight;
+  const scale = Math.min(rect.width / vw, rect.height / vh);
+  const dw = vw * scale, dh = vh * scale;
+  const ox = (rect.width - dw) / 2, oy = (rect.height - dh) / 2;
+  let nx = (e.clientX - rect.left - ox) / dw;
+  let ny = (e.clientY - rect.top - oy) / dh;
+  if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return;
+  const rot = S.camRot || 0;
+  if (rot === 90) { const a = nx; nx = ny; ny = 1 - a; }
+  else if (rot === 180) { nx = 1 - nx; ny = 1 - ny; }
+  else if (rot === 270) { const a = nx; nx = 1 - ny; ny = a; }
+  showFocusRing(tile, e.clientX, e.clientY);
+  const how = await focusAt(t, nx, ny);
+  if (how === 'none' && !S.focusToasted) {
+    S.focusToasted = true;
+    toast(cameraControls(t).focus ? 'Use the Focus slider: this camera ignores tap-to-focus' : 'This camera does not take focus from the browser. Try the main back camera (Back Camera or Dual Wide): many ultra-wide lenses are fixed focus.');
+  }
 }
 
 /** Saved camera rotation for this device, else 90 when the camera sends portrait video. */
 function initialRotation(track) {
+  if (phoneCam()) return 0; // phones turn their own picture with the device
   const saved = localStorage.getItem('pit:camrot');
   if (saved !== null && [0, 90, 180, 270].includes(Number(saved))) return Number(saved);
   return autoRotation(track);
@@ -285,7 +354,7 @@ function applyOrientation(rot) {
 function cycleCamRotation() {
   if (!S.rawStream?.getVideoTracks().length) { toast('No camera to rotate'); return; }
   const next = ((S.camRot || 0) + 90) % 360;
-  localStorage.setItem('pit:camrot', String(next));
+  if (!phoneCam()) localStorage.setItem('pit:camrot', String(next));
   applyOrientation(next);
   // Mat calibration and pitch spot were in the old picture's coordinates.
   const hadSpot = !!(S.turnsUI?.mat || S.turnsUI?.pitchSpot);
@@ -307,10 +376,10 @@ function watchOrientation() {
     if (portrait && !tip) {
       tip = document.createElement('div');
       tip.className = 'orient-tip';
-      tip.textContent = 'Your video is portrait — tap here to rotate it to landscape';
-      tip.onclick = cycleCamRotation;
+      tip.textContent = phoneCam() ? 'Your video is portrait — turn your phone sideways (rotation lock off)' : 'Your video is portrait — tap here to rotate it to landscape';
+      if (!phoneCam()) tip.onclick = cycleCamRotation;
       tile.appendChild(tip);
-      if (!S.orientToasted) { S.orientToasted = true; toast('Video is portrait — tap ⟳ to rotate your camera'); }
+      if (!phoneCam() && !S.orientToasted) { S.orientToasted = true; toast('Video is portrait — tap ⟳ to rotate your camera'); }
     } else if (!portrait && tip) tip.remove();
   };
   v.addEventListener('resize', check);
@@ -333,6 +402,19 @@ async function populateCameras() {
       if (d.deviceId === cur) o.selected = true;
       sel.appendChild(o);
     }
+    const micSel = document.getElementById('sel-mic');
+    if (micSel) {
+      micSel.innerHTML = '';
+      const mics = devs.filter(d => d.kind === 'audioinput');
+      const curMic = S.rawStream?.getAudioTracks()[0]?.getSettings?.().deviceId;
+      for (const d of mics) {
+        const o = document.createElement('option');
+        o.value = d.deviceId;
+        o.textContent = d.label || `Mic ${d.deviceId.slice(0, 4)}`;
+        if (d.deviceId === curMic) o.selected = true;
+        micSel.appendChild(o);
+      }
+    }
   } catch { /* ignore */ }
 }
 
@@ -352,6 +434,7 @@ function updateDigitalPanel() {
   if (!el) return;
   el.classList.toggle('is-hidden', !on);
   document.documentElement.classList.toggle('has-dtable', on);
+  document.documentElement.classList.toggle('phone-cam', phoneCam());
   if (on && S.dpanel && !el.dataset.rendered) { S.dpanel.render(); el.dataset.rendered = '1'; }
 }
 
@@ -391,7 +474,7 @@ async function syncDigitalPitch(info = {}) {
 function buildDigitalTile(tile, seat) {
   const self = seat.pid === S.you?.pid;
   const isSpec = S.you?.role === 'spectator';
-  tile.className = 'tile is-digital' + (seat.life <= 5 ? ' low-life' : '');
+  tile.className = 'tile is-digital' + (self ? ' is-self' : '') + (seat.life <= 5 ? ' low-life' : '');
   tile.dataset.pid = seat.pid;
   tile.dataset.seat = seat.seat;
   tile.dataset.mode = 'digital';
@@ -505,7 +588,7 @@ function effectiveFocus(occupied) {
 function applyFocus() {
   const tiles = $('#tiles');
   const occupied = [...tiles.querySelectorAll('.tile[data-pid]')];
-  const fp = occupied.length > 1 ? effectiveFocus(occupied) : null;
+  const fp = !phoneCam() && occupied.length > 1 ? effectiveFocus(occupied) : null;
   tiles.classList.toggle('has-focus', !!fp);
   tiles.style.setProperty('--others', String(Math.max(1, occupied.length - 1)));
   for (const t of tiles.children) {
@@ -532,7 +615,7 @@ LANDSCAPE_MQ.addEventListener?.('change', () => applyFocus());
 function buildOccupiedTile(tile, seat) {
   const self = seat.pid === S.you?.pid;
   const isSpec = S.you?.role === 'spectator';
-  tile.className = 'tile' + (S.rotated.has(seat.pid) ? ' is-rotated' : '') + (seat.life <= 5 ? ' low-life' : '');
+  tile.className = 'tile' + (self ? ' is-self' : '') + (S.rotated.has(seat.pid) ? ' is-rotated' : '') + (seat.life <= 5 ? ' low-life' : '');
   tile.dataset.pid = seat.pid;
   tile.dataset.seat = seat.seat;
   const stream = self ? S.localStream : S.remoteStreams.get(seat.pid);
@@ -552,7 +635,7 @@ function buildOccupiedTile(tile, seat) {
     </div>`;
   const v = tile.querySelector('video');
   if (stream) { v.srcObject = stream; playVideo(v); }
-  S.cardUI?.attachTile(tile, seat.pid);
+  if (!phoneCam()) S.cardUI?.attachTile(tile, seat.pid);
 }
 
 /** Update an existing tile in place (keeps the <video> so streams don't blink). */
@@ -698,6 +781,14 @@ function bindControls() {
     if (t) { t.enabled = !t.enabled; $('#ctl-cam').classList.toggle('is-off', !t.enabled); }
   };
   $('#sel-camera').onchange = switchCamera;
+  const micSel = document.getElementById('sel-mic');
+  if (micSel) micSel.onchange = switchMic;
+  const btnPhonecam = document.getElementById('btn-phonecam');
+  if (btnPhonecam) {
+    btnPhonecam.classList.toggle('is-hidden', S.you?.role !== 'player' || S.myMode === 'digital' || (!phoneCam() && !matchMedia('(pointer: coarse)').matches));
+    btnPhonecam.textContent = phoneCam() ? 'Show whole table' : 'Camera-only view';
+    btnPhonecam.onclick = () => setPhoneCam(!phoneCam());
+  }
   $('#ctl-rotate').onclick = cycleCamRotation;
   $('#btn-invite').onclick = copyInvite;
   $('#btn-leave').onclick = leaveRoom;
@@ -727,6 +818,10 @@ function onTileClick(e) {
   if (hero && hero.closest('.tile').dataset.pid === S.you?.pid) { S.cardUI?.openHeroPicker(); return; }
   const inv = e.target.closest('.invite-btn');
   if (inv) { copyInvite(); return; }
+  if (phoneCam()) {
+    const own = e.target.closest('.tile.is-self');
+    if (own && e.target.closest('video') && !own.querySelector('.calib-banner, [class*="banner"]')) { tapToFocus(e, own); return; }
+  }
   // Spotlight: clicking a small tile in the side column makes it the large one.
   const small = e.target.closest('#tiles.has-focus .tile[data-pid]:not(.is-focus)');
   if (small && !e.target.closest('button, a, input, .tile-life, .dt-mirror .dt-card')) setFocus(small.dataset.pid);
@@ -792,20 +887,39 @@ async function setHero(card, setLife) {
 
 async function switchCamera() {
   const deviceId = $('#sel-camera').value;
+  await openCamera(deviceId);
+}
+
+/** Open the given camera, keeping the current audio track. */
+async function openCamera(deviceId) {
   if (!deviceId) return;
   try {
-    const audioTrack = S.localStream?.getAudioTracks()[0];
-    const newStream = await navigator.mediaDevices.getUserMedia({
-      video: { deviceId: { exact: deviceId } },
-      ...(audioTrack ? { audio: false } : {}),
-    });
-    if (audioTrack) newStream.addTrack(audioTrack);
+    const audioTrack = S.rawStream?.getAudioTracks()[0];
+    const wasOn = S.localStream?.getVideoTracks()[0]?.enabled ?? true;
     S.rawStream?.getVideoTracks().forEach(t => t.stop());
+    const newStream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints(deviceId), audio: false });
+    if (!wasOn) newStream.getVideoTracks().forEach(t => { t.enabled = false; });
+    if (audioTrack) newStream.addTrack(audioTrack);
     const vt = newStream.getVideoTracks()[0];
     if (vt) vt.contentHint = 'detail';
     S.rawStream = newStream;
     localStorage.setItem('pit:cam', deviceId);
     applyOrientation(initialRotation(vt));
+    refreshCamControls();
+  } catch (e) { toast(e.message); }
+}
+
+async function switchMic() {
+  const deviceId = document.getElementById('sel-mic')?.value;
+  if (!deviceId || !S.rawStream) return;
+  try {
+    const fresh = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: deviceId }, echoCancellation: true, noiseSuppression: true } });
+    const oldAudio = S.rawStream.getAudioTracks()[0];
+    const newAudio = fresh.getAudioTracks()[0];
+    if (oldAudio && newAudio) newAudio.enabled = oldAudio.enabled;
+    oldAudio?.stop();
+    S.rawStream = new MediaStream([...S.rawStream.getVideoTracks(), newAudio]);
+    applyOrientation(S.camRot || 0);
   } catch (e) { toast(e.message); }
 }
 

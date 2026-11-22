@@ -1223,3 +1223,76 @@ html.fix-open { overflow: hidden; }
   .has-dtable .room:has(#tiles.has-focus) { grid-template-rows: auto minmax(58vh, 1fr) auto auto; }
   .has-dtable #tiles.has-focus { min-height: 58vh; }
 }
+
+/* Phone as webcam (camera-only view) */
+.cam-range { display: inline-flex; gap: 6px; font-size: .8rem; align-items: center; }
+.cam-range.is-hidden { display: none !important; }
+.cam-range input[type="range"] { width: 120px; }
+.focus-ring {
+  position: absolute;
+  width: 64px; height: 64px;
+  margin: -32px 0 0 -32px;
+  border: 2px solid #f5c542;
+  border-radius: 6px;
+  pointer-events: none;
+  z-index: 6;
+  animation: focus-ring .9s ease-out forwards;
+}
+@keyframes focus-ring {
+  0% { transform: scale(1.5); opacity: 0; }
+  30% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1); opacity: 0; }
+}
+html.phone-cam #tiles .tile:not(.is-self) { display: none !important; }
+html.phone-cam #mobile-tabs { display: none !important; }
+html.phone-cam .drawer-toggle { display: none !important; }
+html.phone-cam #sidebar { display: none !important; }
+html.phone-cam #recog-status { display: none !important; }
+html.phone-cam #hover-card { display: none !important; }
+html.phone-cam #btn-hero { display: none !important; }
+html.phone-cam #ctl-digital { display: none !important; }
+html.phone-cam #btn-start { display: none !important; }
+html.phone-cam #btn-end-turn { display: none !important; }
+html.phone-cam #btn-invite { display: none !important; }
+html.phone-cam .tile-focus { display: none !important; }
+html.phone-cam .tile-life { display: none !important; }
+html.phone-cam #dtable { display: none !important; }
+html.phone-cam .recog-box { display: none !important; }
+html.phone-cam .room:not(.is-hidden) { display: flex !important; flex-direction: column; height: 100dvh; }
+html.phone-cam .room #tiles {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: minmax(0, 1fr) !important;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 4px !important;
+  overflow: hidden;
+}
+html.phone-cam #tiles .tile.is-self {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+  height: auto !important;
+  min-height: 0;
+  aspect-ratio: auto !important;
+}
+html.phone-cam .room #controls {
+  display: flex !important;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px;
+  overflow-y: auto;
+  align-content: flex-start;
+}
+html.phone-cam .room #controls .ctrl,
+html.phone-cam .room #controls .button,
+html.phone-cam .room #controls select { min-height: 40px; }
+@media (orientation: landscape) {
+  html.phone-cam .room:not(.is-hidden) {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) clamp(190px, 32vw, 300px);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  html.phone-cam .room:not(.is-hidden) .topbar { grid-column: 1 / -1; padding: 4px 10px; }
+  html.phone-cam .room:not(.is-hidden) #tiles { grid-column: 1; grid-row: 2; }
+  html.phone-cam .room:not(.is-hidden) #controls { grid-column: 2; grid-row: 2; border-top: 0; }
+}

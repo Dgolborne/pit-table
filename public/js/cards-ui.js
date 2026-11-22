@@ -137,18 +137,7 @@ export class CardUI {
     if (!video) return;
     const rotated = () => this.isRotated(pid);
 
-    video.addEventListener('mousemove', (e) => {
-      if (e.target.closest('.tile-life') || e.target.closest('.tile-top')) return;
-      this.lastEvent = e;
-      clearTimeout(this.stillTimer);
-      this.stillTimer = setTimeout(() => {
-        const ev = this.lastEvent;
-        if (!ev) return;
-        const n = this._eventToVideoNorm(ev, video, rotated());
-        if (n) this.lookup(pid, n.nx, n.ny, 'hover', ev.clientX, ev.clientY);
-      }, 300);
-    });
-
+    // Cards are only guessed on click (no hover guesses).
     video.addEventListener('mouseleave', () => {
       clearTimeout(this.stillTimer);
       this.lastEvent = null;
@@ -188,17 +177,19 @@ export class CardUI {
         this.pendingReplies.set(id, (r) => { clearTimeout(t); res(r); });
       });
       const ok = this.sendData(pid, { t: 'recog-req', id, x: nx, y: ny });
-      if (!ok) {
-        this.pendingReplies.delete(id);
-        reply = null;
-      } else {
-        reply = await p;
-      }
-      if (reply && !reply.error) {
+      if (!ok) this.pendingReplies.delete(id);
+      // Guess from the video we receive right away; swap in the owner's full-res answer when it arrives.
+      let shown = null;
+      const local = this._recognizeFrame(this.getVideo(pid), nx, ny).then((r) => {
+        if (r && !r.error) { r.lowRes = true; if (!shown && r.results?.length) { shown = r; this.show(pid, r, mode, cx, cy); } }
+        return r;
+      });
+      if (ok) reply = await p;
+      if (reply && !reply.error && reply.results?.length) {
         result = reply;
       } else {
-        result = await this._recognizeFrame(this.getVideo(pid), nx, ny);
-        if (result) result.lowRes = true;
+        result = await local;
+        if (result && result === shown) { this.cache.set(key, { t: now, r: result }); return; }
       }
     }
 

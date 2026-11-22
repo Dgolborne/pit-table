@@ -27,7 +27,8 @@ function placeControls() {
     controlsAnchor = document.createComment('controls-home');
     controls.parentNode.insertBefore(controlsAnchor, controls);
   }
-  if (LANDSCAPE.matches) {
+  const phoneCam = document.documentElement.classList.contains('phone-cam'); // camera-only view keeps controls beside the video
+  if (LANDSCAPE.matches && !phoneCam) {
     if (controls.parentNode !== sidebar) sidebar.appendChild(controls);
   } else {
     if (controls.parentNode === sidebar) controlsAnchor.parentNode.insertBefore(controls, controlsAnchor.nextSibling);

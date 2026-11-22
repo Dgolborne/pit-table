@@ -192,8 +192,8 @@ async def main():
                         "hit": False,
                     }
                 x, y = p["x"], p["y"]
-                await page.mouse.move(x - 6, y)
-                await page.mouse.move(x, y)
+                await page.evaluate("() => { const n = document.querySelector('#preview-name'); if (n) n.textContent = ''; }")
+                await page.mouse.click(x, y)  # cards are only guessed on click
 
                 t0 = time.monotonic()
                 deadline = t0 + 30.0
@@ -202,17 +202,13 @@ async def main():
                 hit = False
                 while time.monotonic() < deadline:
                     try:
-                        hover_el = page.locator("#hover-card")
-                        if await hover_el.count():
-                            cls = await hover_el.get_attribute("class") or ""
-                            name_el = page.locator("#hover-name")
-                            name_txt = (await name_el.inner_text()) if await name_el.count() else ""
-                            if "show" in cls.split() and name_txt.strip():
-                                got_name = name_txt.strip()
-                                note_el = page.locator("#hover-note")
-                                note = (await note_el.inner_text()).strip() if await note_el.count() else ""
-                                hit = True
-                                break
+                        name_txt = await page.evaluate(
+                            "() => document.querySelector('#preview-card:not(.is-hidden) #preview-name')?.textContent || ''")
+                        if name_txt.strip():
+                            got_name = name_txt.strip()
+                            note = await page.evaluate("() => document.querySelector('#preview-source')?.textContent || ''")
+                            hit = True
+                            break
                     except Exception:
                         pass
                     await asyncio.sleep(0.2)

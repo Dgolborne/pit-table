@@ -64,7 +64,7 @@
 
     <aside id="sidebar">
       <div id="preview" class="pt-panel p-3" data-mpanel="card">
-        <div id="preview-empty" class="pt-muted has-text-centered py-5">Hover a card on any camera to identify it. Click to pin it here.</div>
+        <div id="preview-empty" class="pt-muted has-text-centered py-5">Click a card on any camera to identify it.</div>
         <div id="preview-card" class="is-hidden">
           <img id="preview-img" alt="">
           <div class="is-flex is-align-items-center mt-2" style="gap:8px">
@@ -119,7 +119,11 @@
       <div class="select is-small">
         <select id="sel-camera" title="Camera"></select>
       </div>
+      <div class="select is-small"><select id="sel-mic" title="Microphone"></select></div>
       <button id="ctl-rotate" class="ctrl" title="Rotate my camera 180°"><i data-lucide="rotate-cw"></i></button>
+      <label id="wrap-zoom" class="cam-range is-hidden">Zoom <input id="rng-zoom" type="range"></label>
+      <label id="wrap-focus" class="cam-range is-hidden">Focus <input id="rng-focus" type="range"></label>
+      <button id="btn-phonecam" class="button is-small btn-ghost is-hidden">Camera-only view</button>
       <button id="ctl-digital" class="ctrl" title="Play with digital cards"><i data-lucide="layers"></i></button>
       <button id="btn-hero" class="button btn-grad is-small"><i data-lucide="crown"></i> Choose hero</button>
       <span id="recog-status" class="pt-chip">Card recognition: off</span>

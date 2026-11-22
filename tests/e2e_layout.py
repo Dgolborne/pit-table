@@ -44,7 +44,7 @@ async def open_player(pw, game_id, pid, name, token, args, viewport, mobile, per
         "([pid,name,k,t]) => { localStorage.setItem('pit:pid',pid); localStorage.setItem('pit:name',name); localStorage.setItem(k,t); }",
         [pid, name, f"pit:tok:{game_id}", token],
     )
-    await p.goto(f"{BASE}/game/{game_id}?norecog=1", wait_until="domcontentloaded")
+    await p.goto(f"{BASE}/game/{game_id}?norecog=1&phonecam=0", wait_until="domcontentloaded")  # full-table view; camera-only view is e2e_phonecam.py
     return b, p, errors
 
 

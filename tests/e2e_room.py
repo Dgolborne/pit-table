@@ -353,15 +353,15 @@ async def main():
                     return False, None
                 x = info["left"] + info["offX"] + nx * info["cw"]
                 y = info["top"] + info["offY"] + ny * info["ch"]
-                await pg.mouse.move(x - 5, y)
-                await pg.mouse.move(x, y)
+                await pg.evaluate("() => { const n = document.querySelector('#preview-name'); if (n) n.textContent = ''; }")
+                await pg.mouse.click(x, y)  # cards are only guessed on click
 
                 async def hover_shown():
                     shown = await pg.evaluate(
-                        "() => document.querySelector('#hover-card')?.classList.contains('show')"
+                        "() => !document.querySelector('#preview-card')?.classList.contains('is-hidden')"
                     )
                     name = await pg.evaluate(
-                        "() => { const el = document.querySelector('#hover-name'); "
+                        "() => { const el = document.querySelector('#preview-name'); "
                         "return el ? el.textContent.trim() : ''; }"
                     )
                     return bool(shown) and bool(name)
@@ -370,7 +370,7 @@ async def main():
                 name = ""
                 if ok:
                     name = await pg.evaluate(
-                        "() => { const el = document.querySelector('#hover-name'); "
+                        "() => { const el = document.querySelector('#preview-name'); "
                         "return el ? el.textContent.trim() : ''; }"
                     )
                 # Move mouse away
