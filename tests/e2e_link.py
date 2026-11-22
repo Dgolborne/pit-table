@@ -249,17 +249,18 @@ async def main():
             await asyncio.sleep(0.5)
             await other.evaluate("() => localStorage.removeItem('pit:mat')")
             await other.locator("#btn-calibrate").click()
-            await click_norm(other, pp, 0.2, 0.2)
-            await click_norm(other, pp, 0.8, 0.8)
+            # 4-corner calibration (TL, TR, BR, BL) of an angled mat: far edge narrower
+            for cx, cy in ((0.25, 0.2), (0.75, 0.2), (0.85, 0.8), (0.15, 0.8)):
+                await click_norm(other, pp, cx, cy)
             deadline = asyncio.get_event_loop().time() + 10
             ok = False
             while asyncio.get_event_loop().time() < deadline:
                 try:
                     mat = await phone.evaluate("() => window.__pit.turnsUI.mat")
                     other_ls = await other.evaluate("() => localStorage.getItem('pit:mat')")
-                    if isinstance(mat, dict) and isinstance(mat.get("tl"), list):
+                    if isinstance(mat, dict) and isinstance(mat.get("quad"), list) and len(mat["quad"]) == 4:
                         tl0 = mat["tl"][0]
-                        if 0.1 <= tl0 <= 0.3 and other_ls is None:
+                        if 0.15 <= tl0 <= 0.35 and abs(mat["quad"][3][0] - 0.15) < 0.05 and other_ls is None:
                             ok = True
                             break
                 except Exception:

@@ -256,9 +256,11 @@ async def main():
             p_tl = await point(pA, pidA, matTL[0], matTL[1])
             if p_tl:
                 await pA.mouse.click(p_tl["x"], p_tl["y"])
-            p_br = await point(pA, pidA, matBR[0], matBR[1])
-            if p_br:
-                await pA.mouse.click(p_br["x"], p_br["y"])
+            # 4-corner calibration: TL, TR, BR, BL
+            for cx, cy in ((matBR[0], matTL[1]), (matBR[0], matBR[1]), (matTL[0], matBR[1])):
+                pc = await point(pA, pidA, cx, cy)
+                if pc:
+                    await pA.mouse.click(pc["x"], pc["y"])
 
             async def mat_set_pred():
                 val = await pA.evaluate("localStorage.getItem('pit:mat')")
