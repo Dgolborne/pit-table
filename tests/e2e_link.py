@@ -311,6 +311,29 @@ async def main():
             checks["unlink"] = False
             notes["unlink"] = str(e)
 
+        # ---- 7b. seatCodeLink: Desk (spectator again) enters the code shown on the phone ----
+        try:
+            txt = (await phone.locator("#btn-seatcode span").inner_text()).strip()
+            code = txt.split()[-1]
+            await desk.locator("#btn-usecode").click()
+            await desk.locator(".share-ask input").fill(code.lower())
+            await desk.locator(".share-ask .share-yes").click()
+            deadline = asyncio.get_event_loop().time() + 20
+            ok = False
+            while asyncio.get_event_loop().time() < deadline:
+                try:
+                    lp = await desk.evaluate("() => window.__pit && window.__pit.linked && window.__pit.linked.pid")
+                    if lp == pp and await desk.evaluate("() => window.__pit.you && window.__pit.you.pid") == pp:
+                        ok = True
+                        break
+                except Exception:
+                    pass
+                await asyncio.sleep(0.5)
+            checks["seatCodeLink"] = ok and len(code) == 6
+        except Exception as e:
+            checks["seatCodeLink"] = False
+            notes["seatCodeLink"] = str(e)
+
         # ---- 8. noConsoleErrors ----
         try:
             all_errors = err_d + err_o + err_p
