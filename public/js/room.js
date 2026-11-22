@@ -516,12 +516,18 @@ async function handleLink(pid, obj) {
     const mySeat = S.seats.find((s) => s.pid === S.you?.pid);
     if (mySeat?.mode === 'digital') return;
     const ok = await askConfirm(`${who} wants to control your seat from another browser (life, turns, hero, chat). Your camera stays on this device.`, 'Allow');
-    S.mesh?.sendData(pid, ok ? { t: 'link-ok', pid: S.you.pid, token: S.token } : { t: 'link-no' });
+    if (!ok) { S.mesh?.sendData(pid, { t: 'link-no' }); return; }
+    try {
+      const { code } = await api('POST', `/api/games/${S.id}/seatcode`, {}, S.token);
+      localStorage.setItem(`pit:scode:${S.id}:${S.you.pid}`, code);
+      showSeatCode();
+      S.mesh?.sendData(pid, { t: 'link-ok', code });
+    } catch (e) { toast(e.message); S.mesh?.sendData(pid, { t: 'link-no' }); }
   } else if (obj.t === 'link-ok') {
-    if (!(S.linkReq === pid && obj.pid === pid && typeof obj.token === 'string' && obj.token.length < 512)) return;
-    localStorage.setItem(`pit:link:${S.id}`, JSON.stringify({ pid, token: obj.token }));
-    toast('Linked: this browser now controls that seat');
-    setTimeout(() => location.reload(), 700);
+    if (S.linkReq !== pid || typeof obj.code !== 'string' || obj.code.length > 12) return;
+    S.linkReq = null;
+    toast('Approved — linking this browser');
+    claimWithCode(obj.code, me()?.name).catch((e) => toast(codeError(e)));
   } else if (obj.t === 'link-no') {
     if (S.linkReq !== pid) return;
     S.linkReq = null;
@@ -660,7 +666,8 @@ function renderTiles() {
 
 /** Name chip for a tile header (top right). */
 function tileTopHtml(seat, self) {
-  return `<span class="pt-chip name-chip" title="${self ? (S.linked ? 'Tap to unlink this browser' : 'You') : 'Tap to control this seat from this browser'}"><span class="dot ${seat.online ? 'on' : 'off'}"></span> ${escapeHtml(seat.name)}${self ? ' (you)' : ''}</span>`;
+  const kickBtn = !self && S.you?.role === 'player' ? `<button class="kick-btn" title="Remove ${escapeHtml(seat.name)} from the seat" aria-label="Remove ${escapeHtml(seat.name)} from the seat"><i data-lucide="user-x"></i></button>` : '';
+  return `<span class="pt-chip name-chip" title="${self ? (S.linked ? 'Tap to unlink this browser' : 'You') : 'Tap to control this seat from this browser'}"><span class="dot ${seat.online ? 'on' : 'off'}"></span> ${escapeHtml(seat.name)}${self ? ' (you)' : ''}</span>${kickBtn}`;
 }
 
 /** Hero strip along the bottom of a tile. Your own tile offers "Choose hero" until you pick one. */
@@ -821,6 +828,17 @@ function stopLoops() {
   clearTimeout(S.timers.safety);
 }
 
+/** This browser or the seat it controls is no longer at the table. */
+function onRemoved() {
+  if (S.removed) return;
+  S.removed = true;
+  stopLoops();
+  if (S.linked) localStorage.removeItem(`pit:link:${S.id}`);
+  else clearToken(S.id);
+  toast(S.linked ? 'The seat you controlled was removed' : 'You were removed from your seat');
+  setTimeout(() => location.reload(), 1800);
+}
+
 async function heartbeat() {
   try {
     const res = await api('POST', `/api/games/${S.id}/heartbeat`, {}, S.meshToken || S.token);
@@ -829,7 +847,7 @@ async function heartbeat() {
       (S.seats.some(s => s.pid === p) || S.spectators.some(s => s.pid === p)));
     S.mesh?.sync(peers);
     S.lastHb = Date.now();
-  } catch (err) { S.lastHbErr = String(err && err.message || err); }
+  } catch (err) { S.lastHbErr = String(err && err.message || err); if (err instanceof ApiError && err.status === 401) { onRemoved(); return; } }
   S.timers.hb = setTimeout(heartbeat, 5000);
 }
 
@@ -844,7 +862,7 @@ async function signalPoll() {
 }
 
 async function safetyRefresh() {
-  try { await refreshState(); } catch { /* ignore */ }
+  try { await refreshState(); } catch (e) { if (e instanceof ApiError && e.status === 401 && S.linked) { onRemoved(); return; } }
   S.timers.safety = setTimeout(safetyRefresh, 15000);
 }
 
@@ -966,6 +984,18 @@ function bindControls() {
   showSeatCode();
 }
 
+/** Kick a seated player from their seat (they can rejoin via the invite link). */
+async function kickPlayer(pid) {
+  const seat = S.seats.find((s) => s.pid === pid);
+  if (!seat) return;
+  if (!(await askConfirm(`Remove ${seat.name} from their seat? They can rejoin from the invite link.`, 'Remove'))) return;
+  try {
+    const res = await api('POST', `/api/games/${S.id}/action`, { type: 'kick', target: pid }, S.token);
+    if (res && res.seq) S.mesh?.broadcast({ t: 'seq', seq: res.seq });
+    await refreshState();
+  } catch (e) { toast(e.message); }
+}
+
 /** Click a name chip: unlink if it is your own linked seat, otherwise ask to link that seat. */
 async function onNameChip(pid) {
   if (!pid) return;
@@ -980,7 +1010,8 @@ async function onNameChip(pid) {
   if (!seat) return;
   if (seat.mode === 'digital') { toast('Digital seats cannot be linked'); return; }
   if (S.linked) { toast('Unlink first: tap your own name'); return; }
-  if (!(await askConfirm(`Control the seat of ${seat.name} from this browser? Their device will be asked to approve.`, 'Ask'))) return;
+  const _confirmText = S.you?.role === 'player' ? `Control the seat of ${seat.name} from this browser? Your own seat here will be removed. Their device will be asked to approve.` : `Control the seat of ${seat.name} from this browser? Their device will be asked to approve.`;
+  if (!(await askConfirm(_confirmText, 'Ask'))) return;
   S.linkReq = pid;
   const sent = S.mesh?.sendData(pid, { t: 'link-req' });
   toast(sent ? `Waiting for approval on the device of ${seat.name}` : `Not connected to ${seat.name} yet`);
@@ -995,6 +1026,8 @@ function onTileClick(e) {
   if (foc) { setFocus(foc.closest('.tile').dataset.pid); return; }
   const chip = e.target.closest('.name-chip');
   if (chip) { onNameChip(chip.closest('.tile')?.dataset.pid); return; }
+  const kick = e.target.closest('.kick-btn');
+  if (kick) { kickPlayer(kick.closest('.tile')?.dataset.pid); return; }
   const hero = e.target.closest('.hero-chip');
   if (hero && hero.closest('.tile').dataset.pid === S.you?.pid) { S.cardUI?.openHeroPicker(); return; }
   const inv = e.target.closest('.invite-btn');

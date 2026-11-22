@@ -475,3 +475,34 @@ test(`seat code claim ${runId}`, async () => {
   });
   assert.equal(claimOldRes.status, 403);
 });
+
+test(`kick and claim from a seated browser ${runId}`, async () => {
+  const A = pid(), B = pid(), C = pid();
+  const g = await api('POST', '/api/games', { format: 'Ultimate Pit Fight', language: 'English', visibility: 'public', seatLimit: 3, playerName: 'A', pid: A });
+  assert.equal(g.status, 201);
+  const id = g.json.id, tokenA = g.json.token;
+  const jb = await api('POST', `/api/games/${id}/join`, { pid: B, name: 'B' });
+  const jc = await api('POST', `/api/games/${id}/join`, { pid: C, name: 'C' });
+  assert.equal(jb.status, 200); assert.equal(jc.status, 200);
+  const tokenB = jb.json.token, tokenC = jc.json.token;
+
+  assert.equal((await api('POST', `/api/games/${id}/action`, { type: 'kick', target: B }, tokenC)).status, 200);
+  const st = await api('GET', `/api/games/${id}/state`, undefined, tokenA);
+  assert.equal(st.json.seats.find((s) => s.pid === B), undefined);
+  assert.equal((await api('POST', `/api/games/${id}/heartbeat`, {}, tokenB)).status, 401);
+  assert.equal((await api('POST', `/api/games/${id}/action`, { type: 'kick', target: C }, tokenC)).status, 400);
+
+  // C (seated) takes over A's seat with A's code: C's own seat is removed, C becomes A's second screen.
+  const code = (await api('POST', `/api/games/${id}/seatcode`, {}, tokenA)).json.code;
+  const cl = await api('POST', `/api/games/${id}/claim`, { pid: C, name: 'C', code, token: tokenC });
+  assert.equal(cl.status, 200);
+  assert.equal(cl.json.seatPid, A);
+  const st2 = await api('GET', `/api/games/${id}/state`, undefined, tokenA);
+  assert.equal(st2.json.seats.find((s) => s.pid === C), undefined);
+  assert.notEqual(st2.json.spectators.find((s) => s.pid === C), undefined);
+  // A seated browser without proof of its id cannot be moved.
+  const D = pid();
+  const jd = await api('POST', `/api/games/${id}/join`, { pid: D, name: 'D' });
+  assert.equal(jd.status, 200);
+  assert.equal((await api('POST', `/api/games/${id}/claim`, { pid: D, name: 'D', code })).status, 403);
+});

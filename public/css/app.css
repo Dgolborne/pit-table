@@ -1300,3 +1300,8 @@ html.phone-cam .room #controls select { min-height: 40px; }
 .tile-top .name-chip { pointer-events: auto; cursor: pointer; }
 /* While calibrating / picking a pitch spot, clicks must reach the video, not chips or buttons on top of it. */
 .tile:has(.calib-banner) .tile-overlay, .tile:has(.calib-banner) .tile-overlay * { pointer-events: none !important; }
+
+/* Kick button on seat tiles */
+.tile-top .kick-btn { pointer-events: auto; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; margin-left: 4px; border-radius: 999px; border: 1px solid var(--line); background: rgba(13,20,36,.85); color: #f87171; padding: 0; }
+.tile-top .kick-btn svg { width: 14px; height: 14px; }
+html.phone-cam .kick-btn { display: none !important; }
