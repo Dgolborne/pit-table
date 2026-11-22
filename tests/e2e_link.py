@@ -301,13 +301,14 @@ async def main():
         # ---- 6. linkedPitchSpot ----
         try:
             await desk.locator("#btn-pitchspot").click()
-            await click_norm(desk, pp, 0.5, 0.6)
+            await click_norm(desk, pp, 0.47, 0.55)  # top card corners: centre (0.5, 0.6), width 0.06
+            await click_norm(desk, pp, 0.53, 0.65)
             deadline = asyncio.get_event_loop().time() + 10
             ok = False
             while asyncio.get_event_loop().time() < deadline:
                 try:
                     ps = await phone.evaluate("() => window.__pit.turnsUI.pitchSpot")
-                    if isinstance(ps, list) and len(ps) == 2 and 0.5 <= ps[1] <= 0.7:
+                    if isinstance(ps, list) and len(ps) == 3 and 0.5 <= ps[1] <= 0.7 and 0.04 <= ps[2] <= 0.08:
                         ok = True
                         break
                 except Exception:

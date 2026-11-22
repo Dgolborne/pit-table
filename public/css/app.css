@@ -1247,7 +1247,6 @@ html.phone-cam #tiles .tile:not(.is-self) { display: none !important; }
 html.phone-cam #mobile-tabs { display: none !important; }
 html.phone-cam .drawer-toggle { display: none !important; }
 html.phone-cam #sidebar { display: none !important; }
-html.phone-cam #recog-status { display: none !important; }
 html.phone-cam #hover-card { display: none !important; }
 html.phone-cam #btn-hero { display: none !important; }
 html.phone-cam #ctl-digital { display: none !important; }

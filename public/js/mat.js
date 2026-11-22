@@ -148,9 +148,9 @@ export function clearMat() {
 }
 
 const SPOT_KEY = 'pit:pitchspot';
-/** Stored pitch-pile point in normalized video coords, or null. @returns {[number,number]|null} */
+/** Stored pitch-pile point in normalized video coords ([x, y] or [x, y, cardWidth]), or null. @returns {[number,number]|[number,number,number]|null} */
 export function loadPitchSpot() {
-  try { const p = JSON.parse(localStorage.getItem(SPOT_KEY) || 'null'); return Array.isArray(p) && p.length === 2 ? p : null; } catch { return null; }
+  try { const p = JSON.parse(localStorage.getItem(SPOT_KEY) || 'null'); return Array.isArray(p) && (p.length === 2 || p.length === 3) ? p : null; } catch { return null; }
 }
 export function savePitchSpot(p) { try { localStorage.setItem(SPOT_KEY, JSON.stringify(p)); } catch {} }
 export function clearPitchSpot() { try { localStorage.removeItem(SPOT_KEY); } catch {} }
@@ -543,6 +543,105 @@ export function applyStackObservation(stack, obs) {
 /**
  * Derives a player's resources from what is currently on their mat.
  */
+export function pickCard(tileEl, { isRotated, onDone, onCancel }) {
+  tileEl.querySelectorAll('.calib-banner').forEach((b) => b._cancel?.());
+  const banner = document.createElement('div');
+  banner.className = 'calib-banner';
+  Object.assign(banner.style, {
+    position: 'absolute', top: '12px', left: '50%', transform: 'translateX(-50%)',
+    zIndex: '5', padding: '10px 16px', borderRadius: '8px',
+    background: 'rgba(17,24,39,.9)', color: '#fff', fontSize: '13px',
+    fontFamily: 'system-ui, sans-serif', textAlign: 'center', pointerEvents: 'none',
+    boxShadow: '0 4px 16px rgba(0,0,0,.4)', maxWidth: '80%',
+  });
+  const stepEl = document.createElement('div');
+  banner.appendChild(stepEl);
+  tileEl.appendChild(banner);
+
+  let clicks = [];
+  let done = false;
+  const dots = [];
+
+  function setStep(n) {
+    const texts = {
+      1: 'Click the TOP-LEFT corner of the top card on your pitch pile',
+      2: 'Click its BOTTOM-RIGHT corner',
+    };
+    stepEl.textContent = `Step ${n}/2: ${texts[n]}`;
+  }
+  setStep(1);
+
+  const video = tileEl.querySelector('video');
+
+  function onClick(e) {
+    if (done || !video) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const vw = video.videoWidth || 0;
+    const vh = video.videoHeight || 0;
+    const p = clientToVideoNorm(tileEl, vw, vh, isRotated(), e.clientX, e.clientY);
+    if (!p) return;
+    clicks.push(p);
+
+    const r = tileEl.getBoundingClientRect();
+    const c = contentRect(tileEl, vw, vh);
+    let nx = p[0], ny = p[1];
+    if (isRotated()) { nx = 1 - nx; ny = 1 - ny; }
+    const px = c.x + nx * c.w;
+    const py = c.y + ny * c.h;
+    const dot = document.createElement('div');
+    dot.className = 'calib-dot';
+    Object.assign(dot.style, {
+      position: 'absolute', width: '10px', height: '10px', borderRadius: '50%',
+      background: '#facc15', border: '2px solid #111',
+      left: (px - 5) + 'px', top: (py - 5) + 'px',
+      zIndex: '6', pointerEvents: 'none',
+    });
+    tileEl.appendChild(dot);
+    dots.push(dot);
+
+    if (clicks.length < 2) { setStep(clicks.length + 1); return; }
+    done = true;
+    const a = clicks[0];
+    const b = clicks[1];
+    let result = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.abs(b[0] - a[0])];
+    if (result[2] < 0.01 || result[2] > 0.5) {
+      result = [result[0], result[1]];
+    }
+    cleanup();
+    if (onDone) onDone(result);
+  }
+
+  function onKey(e) {
+    if (e.key === 'Escape' && !done) {
+      done = true;
+      cleanup();
+      if (onCancel) onCancel();
+    }
+  }
+
+  video.addEventListener('click', onClick, true);
+  document.addEventListener('keydown', onKey);
+
+  function cleanup() {
+    video.removeEventListener('click', onClick, true);
+    document.removeEventListener('keydown', onKey);
+    for (const d of dots) { if (d.parentNode) d.parentNode.removeChild(d); }
+    dots.length = 0;
+    if (banner.parentNode) banner.parentNode.removeChild(banner);
+  }
+
+  const cancel = () => { if (!done) { done = true; cleanup(); if (onCancel) onCancel(); } };
+  const cancelBtn = document.createElement('button');
+  cancelBtn.type = 'button';
+  cancelBtn.className = 'calib-cancel';
+  cancelBtn.textContent = 'Cancel';
+  cancelBtn.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); cancel(); });
+  banner.appendChild(cancelBtn);
+  banner._cancel = cancel;
+  return cancel;
+}
+
 export class ZoneTracker {
   /**
    * @param {{
@@ -579,6 +678,8 @@ export class ZoneTracker {
 
     // Emission tracking
     this.lastEmitted = null;
+    this.onTick = null;
+    this.lastSeen = null;
   }
 
   /** Set the mat calibration. @param {{tl:[number,number],br:[number,number]}} mat */
@@ -626,6 +727,8 @@ export class ZoneTracker {
         // --- Pitch zone: recognize top card (calibrated mat zone, else the tapped pitch spot) ---
         const [nx, ny] = this.mat ? zoneCenter(this.mat, 'pitch') : this.pitchSpot;
         const r = await this.recognize(nx, ny);
+        this.lastSeen = (r && r.results && r.results.length) ? { name: this.cards[r.results[0].cardIndex]?.name || '?', conf: r.conf ?? 0, at: Date.now() } : { name: null, conf: 0, at: Date.now() };
+        try { this.onTick?.(this.lastSeen); } catch {}
 
         let pitchObs;
         if (!r || !r.results || r.results.length === 0 || (r.conf ?? 0) < 0.25) {

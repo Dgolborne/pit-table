@@ -196,11 +196,11 @@ async def main():
             spot_mode = os.environ.get("PITCH_SPOT") == "1"
             if spot_mode:
                 await pA.locator("#btn-pitchspot").click()
-                nx = matTL[0] + (matBR[0] - matTL[0]) * 0.805
-                ny = matTL[1] + (matBR[1] - matTL[1]) * 0.552
-                p_ps = await point(pA, pidA, nx, ny)
-                if p_ps:
-                    await pA.mouse.click(p_ps["x"], p_ps["y"])
+                # 2 taps: top-left and bottom-right corner of the top card on the pitch pile
+                for u, v in ((0.755, 0.43), (0.855, 0.675)):
+                    p_ps = await point(pA, pidA, matTL[0] + (matBR[0] - matTL[0]) * u, matTL[1] + (matBR[1] - matTL[1]) * v)
+                    if p_ps:
+                        await pA.mouse.click(p_ps["x"], p_ps["y"])
 
                 async def pitchspot_pred():
                     val = await pA.evaluate("localStorage.getItem('pit:pitchspot')")
@@ -218,9 +218,11 @@ async def main():
                 p_tl = await point(pA, pidA, matTL[0], matTL[1])
                 if p_tl:
                     await pA.mouse.click(p_tl["x"], p_tl["y"])
-                p_br = await point(pA, pidA, matBR[0], matBR[1])
-                if p_br:
-                    await pA.mouse.click(p_br["x"], p_br["y"])
+                # 4-corner calibration: TL, TR, BR, BL
+                for cx, cy in ((matBR[0], matTL[1]), (matBR[0], matBR[1]), (matTL[0], matBR[1])):
+                    pc = await point(pA, pidA, cx, cy)
+                    if pc:
+                        await pA.mouse.click(pc["x"], pc["y"])
 
                 async def mat_set_pred():
                     val = await pA.evaluate("localStorage.getItem('pit:mat')")

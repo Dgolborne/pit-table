@@ -1,5 +1,5 @@
 import { escapeHtml } from './api.js';
-import { loadMat, MatOverlay, calibrate, ZoneTracker, zoneToVideo, ZONES, loadPitchSpot, savePitchSpot, saveMat, pickPoint, zoneWidthNorm, isQuadMat } from './mat.js';
+import { loadMat, MatOverlay, calibrate, ZoneTracker, zoneToVideo, ZONES, loadPitchSpot, savePitchSpot, saveMat, pickPoint, pickCard, zoneWidthNorm, isQuadMat } from './mat.js';
 
 export class TurnsUI {
   constructor({ S, act, toast, recognizeSelf, scanSelf, cards, sendTo, isLocalCam, targetPid }) {
@@ -24,6 +24,7 @@ export class TurnsUI {
       cards,
       onState: (st) => this._syncState(st),
     });
+    this.watcher.onTick = (s) => this._showWatch(s);
     this.isRotatedFn = () => false;
     this._mounted = false;
     this._lastTurnN = null;
@@ -80,6 +81,12 @@ export class TurnsUI {
       label.appendChild(chk);
       label.append(' Auto pitch');
       frag.appendChild(label);
+
+      const watch = document.createElement('span');
+      watch.id = 'pitch-watch';
+      watch.className = 'pt-chip pitch-watch';
+      watch.textContent = 'Pitch watch: off';
+      frag.appendChild(watch);
 
       controls.appendChild(frag);
     }
@@ -148,7 +155,7 @@ export class TurnsUI {
         if (!tile) { this.toast('Player tile not found'); return; }
         const local = this.isLocalCam(target);
         const name = this._nameFor(target);
-        pickPoint(tile, {
+        pickCard(tile, {
           isRotated: () => this.isRotated(target),
           onDone: (p) => {
             if (local) {
@@ -156,7 +163,7 @@ export class TurnsUI {
               savePitchSpot(p);
               this.watcher.setPitchSpot(p);
               this.render();
-              this.toast('Pitch spot set — cards you pitch there are counted on your turn');
+              this.toast('Pitch spot set — pitched cards are counted (before the game starts and on your turn)');
             } else if (this.sendTo(target, { t: 'spot-set', p })) {
               this.toast(`Pitch spot sent to ${name}`);
             } else {
@@ -356,6 +363,7 @@ export class TurnsUI {
     this.watcher.setMat(this.mat);
     this.watcher.setPitchSpot(this.pitchSpot);
     this.watcher.setActive(active);
+    this._showWatch(this.watcher.lastSeen);
 
     if (turn && turn.current === me && this._lastTurnN !== turn.n) {
       this.showOverlay(3000);
@@ -383,8 +391,10 @@ export class TurnsUI {
       return true;
     }
     if (msg.t === 'spot-set') {
-      if (!inUnit(msg.p)) return true;
-      const p = [msg.p[0], msg.p[1]];
+      const ok2 = inUnit(msg.p);
+      const ok3 = Array.isArray(msg.p) && msg.p.length === 3 && inUnit(msg.p.slice(0, 2)) && Number.isFinite(msg.p[2]) && msg.p[2] > 0.01 && msg.p[2] <= 0.5;
+      if (!ok2 && !ok3) return true;
+      const p = ok3 ? [msg.p[0], msg.p[1], msg.p[2]] : [msg.p[0], msg.p[1]];
       this.pitchSpot = p;
       savePitchSpot(p);
       this.watcher.setPitchSpot(p);
@@ -393,6 +403,18 @@ export class TurnsUI {
       return true;
     }
     return false;
+  }
+
+  _showWatch(s) {
+    const el = document.getElementById('pitch-watch');
+    if (!el) return;
+    if (this.S.linked) { el.textContent = 'Pitch watch: runs on your camera device'; return; }
+    if (!this.watcher.active) {
+      el.textContent = (this.mat || this.pitchSpot) ? 'Pitch watch: waiting for your turn' : 'Pitch watch: off — set your pitch spot';
+      return;
+    }
+    el.textContent = s && s.name ? `Pitch watch: sees ${s.name} (${Math.round((s.conf || 0) * 100)}%)` : 'Pitch watch: watching — no card found';
+    el.classList.toggle('is-green', !!(s && s.name && (s.conf || 0) >= 0.25));
   }
 
   _nameFor(pid) {
@@ -408,8 +430,8 @@ export class TurnsUI {
   }
 
   _zoneCardWNorm() {
-    if (!this.mat) return undefined;
-    return zoneWidthNorm(this.mat, 'pitch');
+    if (this.mat) return zoneWidthNorm(this.mat, 'pitch');
+    return this.pitchSpot && this.pitchSpot.length === 3 ? this.pitchSpot[2] : undefined;
   }
 
   _autoPitch(c) {
@@ -419,12 +441,13 @@ export class TurnsUI {
   }
 
   _zoneCardW() {
-    if (!this.mat) return undefined;
+    const wn = this._zoneCardWNorm();
+    if (!wn) return undefined;
     const tile = document.querySelector(`.tile[data-pid="${this.S.you?.pid}"]`);
     if (!tile) return undefined;
     const video = tile.querySelector('video');
     if (!video || !video.videoWidth) return undefined;
-    return zoneWidthNorm(this.mat, 'pitch') * video.videoWidth;
+    return wn * video.videoWidth;
   }
 
   showOverlay(ms) {
