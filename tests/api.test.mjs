@@ -506,3 +506,28 @@ test(`kick and claim from a seated browser ${runId}`, async () => {
   assert.equal(jd.status, 200);
   assert.equal((await api('POST', `/api/games/${id}/claim`, { pid: D, name: 'D', code })).status, 403);
 });
+
+test(`delete table ${runId}`, async () => {
+  const pidA = pid();
+  let res = await api('POST', '/api/games', { format: 'Ultimate Pit Fight', language: 'English', visibility: 'public', seatLimit: 2, playerName: 'Del', pid: pidA });
+  assert.equal(res.status, 201);
+  const id = res.json.id;
+  const token = res.json.token;
+
+  // Delete without token while creator heartbeat is fresh -> 409 in_use
+  res = await api('POST', `/api/games/${id}/delete`);
+  assert.equal(res.status, 409);
+  assert.equal(res.json.error, 'in_use');
+
+  // Delete with creator token -> 200
+  res = await api('POST', `/api/games/${id}/delete`, {}, token);
+  assert.equal(res.status, 200);
+
+  // GET info -> 404
+  res = await api('GET', `/api/games/${id}/info`);
+  assert.equal(res.status, 404);
+
+  // Delete again without token -> 200 (already gone)
+  res = await api('POST', `/api/games/${id}/delete`);
+  assert.equal(res.status, 200);
+});

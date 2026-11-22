@@ -216,6 +216,7 @@ function renderGameCard(game) {
     <div class="table-card">
       ${lockBadge}
       ${cardBadge}
+      <button class="card-del" data-del="${game.id}" title="Delete this table" aria-label="Delete this table"><i data-lucide="trash-2"></i></button>
       <div class="seats">${seatsHtml}</div>
       <div class="card-body">
         <div class="card-meta">${metaHtml}</div>
@@ -225,6 +226,19 @@ function renderGameCard(game) {
         ${buttonHtml}
       </div>
     </div>`;
+}
+
+async function deleteTable(id) {
+  const game = gamesMap.get(id);
+  const name = game?.name || 'this table';
+  if (!window.confirm(`Delete ${name}? This cannot be undone.`)) return;
+  try {
+    await api('POST', `/api/games/${id}/delete`, {}, getToken(id) || undefined);
+    showToast('Table deleted');
+    refresh();
+  } catch (e) {
+    showToast(e.code === 'in_use' ? 'Someone is still at that table — it can be deleted once everyone has left' : (e.message || 'Could not delete'));
+  }
 }
 
 async function refresh() {
@@ -283,6 +297,8 @@ document.addEventListener('visibilitychange', () => {
 
 // --- Join/Spectate delegation ---
 $('#games').addEventListener('click', (e) => {
+    const delBtn = e.target.closest('[data-del]');
+    if (delBtn) { e.stopPropagation(); deleteTable(delBtn.dataset.del); return; }
   const joinBtn = e.target.closest('[data-join]');
   if (joinBtn) {
     const id = joinBtn.dataset.join;

@@ -11,6 +11,7 @@ const routes = [
   { method: 'POST', path: /^\/api\/games$/, handler: lobby.createGame, needsRedis: true },
   { method: 'GET', path: /^\/api\/games\/([a-z0-9]{8})\/info$/, handler: lobby.info, needsRedis: true },
   { method: 'POST', path: /^\/api\/games\/([a-z0-9]{8})\/join$/, handler: lobby.join, needsRedis: true },
+  { method: 'POST', path: /^\/api\/games\/([a-z0-9]{8})\/delete$/, handler: lobby.deleteGame, needsRedis: true },
   { method: 'POST', path: /^\/api\/games\/([a-z0-9]{8})\/seatcode$/, handler: seatcode.seatCode, needsRedis: true },
   { method: 'POST', path: /^\/api\/games\/([a-z0-9]{8})\/claim$/, handler: seatcode.claimSeat, needsRedis: true },
   { method: 'GET', path: /^\/api\/games\/([a-z0-9]{8})\/state$/, handler: game.state, needsRedis: true },
