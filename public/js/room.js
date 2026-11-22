@@ -698,8 +698,10 @@ function effectiveFocus(occupied) {
 function applyFocus() {
   const tiles = $('#tiles');
   const occupied = [...tiles.querySelectorAll('.tile[data-pid]')];
-  const fp = !phoneCam() && occupied.length > 1 ? effectiveFocus(occupied) : null;
+  // A hand-picked spotlight works even with one player (effectiveFocus needs 2+ otherwise).
+  const fp = !phoneCam() && occupied.length ? effectiveFocus(occupied) : null;
   tiles.classList.toggle('has-focus', !!fp);
+  tiles.classList.toggle('is-solo', !!fp && occupied.length === 1);
   tiles.style.setProperty('--others', String(Math.max(1, occupied.length - 1)));
   for (const t of tiles.children) {
     const f = !!fp && t.dataset.pid === fp;

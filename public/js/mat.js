@@ -339,6 +339,7 @@ export class MatOverlay {
  * @returns {() => void} cancel function
  */
 export function calibrate(tileEl, { isRotated, onDone, onCancel, save = true }) {
+  tileEl.querySelectorAll('.calib-banner').forEach((b) => b._cancel?.()); // starting again cancels a stuck pick
   const banner = document.createElement('div');
   banner.className = 'calib-banner';
   Object.assign(banner.style, {
@@ -424,7 +425,16 @@ export function calibrate(tileEl, { isRotated, onDone, onCancel, save = true }) 
     if (banner.parentNode) banner.parentNode.removeChild(banner);
   }
 
-  return () => { if (!done) { done = true; cleanup(); if (onCancel) onCancel(); } };
+  const cancel = () => { if (!done) { done = true; cleanup(); if (onCancel) onCancel(); } };
+  // Phones have no Esc key: Cancel button on the banner.
+  const cancelBtn = document.createElement('button');
+  cancelBtn.type = 'button';
+  cancelBtn.className = 'calib-cancel';
+  cancelBtn.textContent = 'Cancel';
+  cancelBtn.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); cancel(); });
+  banner.appendChild(cancelBtn);
+  banner._cancel = cancel;
+  return cancel;
 }
 
 /**
@@ -434,6 +444,7 @@ export function calibrate(tileEl, { isRotated, onDone, onCancel, save = true }) 
  * @returns {() => void} cancel function
  */
 export function pickPoint(tileEl, { isRotated, prompt, onDone, onCancel }) {
+  tileEl.querySelectorAll('.calib-banner').forEach((b) => b._cancel?.()); // starting again cancels a stuck pick
   const banner = document.createElement('div');
   banner.className = 'calib-banner';
   Object.assign(banner.style, {
@@ -482,7 +493,16 @@ export function pickPoint(tileEl, { isRotated, prompt, onDone, onCancel }) {
     if (banner.parentNode) banner.parentNode.removeChild(banner);
   }
 
-  return () => { if (!done) { done = true; cleanup(); if (onCancel) onCancel(); } };
+  const cancel = () => { if (!done) { done = true; cleanup(); if (onCancel) onCancel(); } };
+  // Phones have no Esc key: Cancel button on the banner.
+  const cancelBtn = document.createElement('button');
+  cancelBtn.type = 'button';
+  cancelBtn.className = 'calib-cancel';
+  cancelBtn.textContent = 'Cancel';
+  cancelBtn.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); cancel(); });
+  banner.appendChild(cancelBtn);
+  banner._cancel = cancel;
+  return cancel;
 }
 
 /**

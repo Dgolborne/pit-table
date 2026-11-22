@@ -1305,3 +1305,8 @@ html.phone-cam .room #controls select { min-height: 40px; }
 .tile-top .kick-btn { pointer-events: auto; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; margin-left: 4px; border-radius: 999px; border: 1px solid var(--line); background: rgba(13,20,36,.85); color: #f87171; padding: 0; }
 .tile-top .kick-btn svg { width: 14px; height: 14px; }
 html.phone-cam .kick-btn { display: none !important; }
+/* Cancel on the calibrate / pitch-spot banner (the banner itself ignores clicks). */
+.calib-banner .calib-cancel { pointer-events: auto; margin-top: 6px; padding: 4px 12px; border-radius: 6px; border: 1px solid rgba(255,255,255,.35); background: transparent; color: #fff; font: inherit; cursor: pointer; }
+/* Spotlight with a single player: one full-width column. */
+#tiles.has-focus.is-solo { grid-template-columns: minmax(0, 1fr) !important; }
+#tiles.has-focus.is-solo .tile.is-focus { grid-column: 1 !important; grid-row: 1 / -1 !important; }

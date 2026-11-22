@@ -271,6 +271,23 @@ async def main():
             checks["remoteCalibrate"] = False
             notes["remoteCalibrate"] = str(e)
 
+        # ---- 5b. calibCancel: a half-done calibration can be cancelled with the banner button, then the spotlight button works again ----
+        try:
+            await other.locator("#btn-calibrate").click()
+            await click_norm(other, pp, 0.25, 0.2)
+            n1 = await other.locator(".calib-banner").count()
+            await other.locator(".calib-banner .calib-cancel").click()
+            await asyncio.sleep(0.3)
+            n2 = await other.locator(".calib-banner").count() + await other.locator(".calib-dot").count()
+            before = await other.evaluate("() => window.__pit.focusPid")
+            await other.locator(f'.tile[data-pid="{pp}"] .tile-focus').click()
+            await asyncio.sleep(0.3)
+            after = await other.evaluate("() => window.__pit.focusPid")
+            checks["calibCancel"] = n1 == 1 and n2 == 0 and before != after
+        except Exception as e:
+            checks["calibCancel"] = False
+            notes["calibCancel"] = str(e)
+
         # ---- 6. linkedPitchSpot ----
         try:
             await desk.locator("#btn-pitchspot").click()
