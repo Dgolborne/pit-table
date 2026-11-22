@@ -334,6 +334,28 @@ async def main():
             checks["seatCodeLink"] = False
             notes["seatCodeLink"] = str(e)
 
+        # ---- 7c. kickPlayer: Other kicks the phone seat; phone returns to the join screen, Desk (linked) unlinks ----
+        try:
+            await other.locator(f'.tile[data-pid="{pp}"] .kick-btn').click()
+            ok_k = await confirm_yes(other)
+            deadline = asyncio.get_event_loop().time() + 25
+            ok = False
+            while asyncio.get_event_loop().time() < deadline:
+                try:
+                    gone = await other.evaluate(f"() => !(window.__pit.seats || []).some(s => s.pid === '{pp}')")
+                    jp = await phone.evaluate("() => !document.querySelector('#join-panel')?.classList.contains('is-hidden')")
+                    dl = await desk.evaluate(f"() => localStorage.getItem('pit:link:{g['id']}')")
+                    if gone and jp and dl is None:
+                        ok = True
+                        break
+                except Exception:
+                    pass
+                await asyncio.sleep(0.5)
+            checks["kickPlayer"] = bool(ok_k and ok)
+        except Exception as e:
+            checks["kickPlayer"] = False
+            notes["kickPlayer"] = str(e)
+
         # ---- 8. noConsoleErrors ----
         try:
             all_errors = err_d + err_o + err_p
