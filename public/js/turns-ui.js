@@ -1,11 +1,14 @@
 import { escapeHtml } from './api.js';
-import { loadMat, MatOverlay, calibrate, ZoneTracker, zoneToVideo, ZONES, loadPitchSpot, savePitchSpot, pickPoint } from './mat.js';
+import { loadMat, MatOverlay, calibrate, ZoneTracker, zoneToVideo, ZONES, loadPitchSpot, savePitchSpot, saveMat, pickPoint } from './mat.js';
 
 export class TurnsUI {
-  constructor({ S, act, toast, recognizeSelf, scanSelf, cards }) {
+  constructor({ S, act, toast, recognizeSelf, scanSelf, cards, sendTo, isLocalCam, targetPid }) {
     this.S = S;
     this.act = act;
     this.toast = toast;
+    this.sendTo = sendTo || (() => false);
+    this.isLocalCam = isLocalCam || ((pid) => pid === S.you?.pid);
+    this.targetPid = targetPid || (() => S.you?.pid);
     this.recognizeSelf = recognizeSelf;
     this.cards = cards;
     this.mat = loadMat();
@@ -140,16 +143,25 @@ export class TurnsUI {
     const btnSpot = document.getElementById('btn-pitchspot');
     if (btnSpot) {
       btnSpot.addEventListener('click', () => {
-        const tile = document.querySelector(`.tile[data-pid="${this.S.you.pid}"]`);
-        if (!tile) { this.toast('Your tile not found'); return; }
+        const target = this.targetPid();
+        const tile = document.querySelector(`.tile[data-pid="${target}"]`);
+        if (!tile) { this.toast('Player tile not found'); return; }
+        const local = this.isLocalCam(target);
+        const name = this._nameFor(target);
         pickPoint(tile, {
-          isRotated: () => this.isRotated(this.S.you.pid),
+          isRotated: () => this.isRotated(target),
           onDone: (p) => {
-            this.pitchSpot = p;
-            savePitchSpot(p);
-            this.watcher.setPitchSpot(p);
-            this.render();
-            this.toast('Pitch spot set — cards you pitch there are counted on your turn');
+            if (local) {
+              this.pitchSpot = p;
+              savePitchSpot(p);
+              this.watcher.setPitchSpot(p);
+              this.render();
+              this.toast('Pitch spot set — cards you pitch there are counted on your turn');
+            } else if (this.sendTo(target, { t: 'spot-set', p })) {
+              this.toast(`Pitch spot sent to ${name}`);
+            } else {
+              this.toast(`Not connected to ${name} yet`);
+            }
           },
           onCancel: () => this.toast('Cancelled'),
         });
@@ -159,19 +171,29 @@ export class TurnsUI {
     const btnCalibrate = document.getElementById('btn-calibrate');
     if (btnCalibrate) {
       btnCalibrate.addEventListener('click', () => {
-        const tile = document.querySelector(`.tile[data-pid="${this.S.you.pid}"]`);
+        const target = this.targetPid();
+        const tile = document.querySelector(`.tile[data-pid="${target}"]`);
         if (!tile) {
-          this.toast('Your tile not found');
+          this.toast('Player tile not found');
           return;
         }
+        const local = this.isLocalCam(target);
+        const name = this._nameFor(target);
         calibrate(tile, {
-          isRotated: () => this.isRotated(this.S.you.pid),
+          isRotated: () => this.isRotated(target),
+          save: local,
           onDone: (m) => {
-            this.mat = m;
-            this.watcher.setMat(m);
-            this.render(); // start watching immediately if it's my turn
-            this.showOverlay(4000);
-            this.toast('Mat calibrated');
+            if (local) {
+              this.mat = m;
+              this.watcher.setMat(m);
+              this.render(); // start watching immediately if it's my turn
+              this.showOverlay(4000);
+              this.toast('Mat calibrated');
+            } else if (this.sendTo(target, { t: 'mat-set', m })) {
+              this.toast(`Mat calibration sent to ${name}`);
+            } else {
+              this.toast(`Not connected to ${name} yet`);
+            }
           },
           onCancel: () => this.toast('Calibration cancelled'),
         });
@@ -269,10 +291,10 @@ export class TurnsUI {
     // Calibrate and autopitch visibility
     const btnCalibrate = document.getElementById('btn-calibrate');
     if (btnCalibrate) {
-      btnCalibrate.style.display = isSpectator ? 'none' : '';
+      btnCalibrate.style.display = ''; // anyone can calibrate the spotlighted player
     }
     const btnSpot = document.getElementById('btn-pitchspot');
-    if (btnSpot) btnSpot.style.display = isSpectator ? 'none' : '';
+    if (btnSpot) btnSpot.style.display = '';
     const chkAutoPitch = document.getElementById('chk-autopitch');
     if (chkAutoPitch) {
       const parentLabel = chkAutoPitch.closest('label');
@@ -329,7 +351,7 @@ export class TurnsUI {
     }
 
     // Watcher
-    const active = this.autoPitch && (this.mat || this.pitchSpot) && turn && turn.current === me && S.you?.role === 'player';
+    const active = this.autoPitch && (this.mat || this.pitchSpot) && turn && turn.current === me && S.you?.role === 'player' && !S.linked;
     this.watcher.setMat(this.mat);
     this.watcher.setPitchSpot(this.pitchSpot);
     this.watcher.setActive(active);
@@ -340,10 +362,39 @@ export class TurnsUI {
     this._lastTurnN = turn ? turn.n : null;
   }
 
+  /** Another player calibrated my mat or set my pitch spot from their screen; returns true when handled */
+  applyRemote(fromPid, msg) {
+    const inUnit = (a) => Array.isArray(a) && a.length === 2 && a.every((v) => Number.isFinite(v) && v >= 0 && v <= 1);
+    if (msg.t === 'mat-set') {
+      const m = msg.m;
+      if (!m || !inUnit(m.tl) || !inUnit(m.br) || !(m.tl[0] < m.br[0]) || !(m.tl[1] < m.br[1])) return true;
+      const mat = { tl: [m.tl[0], m.tl[1]], br: [m.br[0], m.br[1]] };
+      saveMat(mat);
+      this.mat = mat;
+      this.watcher.setMat(mat);
+      this.render();
+      this.showOverlay(4000);
+      this.toast(`${this._nameFor(fromPid)} calibrated your mat`);
+      return true;
+    }
+    if (msg.t === 'spot-set') {
+      if (!inUnit(msg.p)) return true;
+      const p = [msg.p[0], msg.p[1]];
+      this.pitchSpot = p;
+      savePitchSpot(p);
+      this.watcher.setPitchSpot(p);
+      this.render();
+      this.toast(`${this._nameFor(fromPid)} set your pitch spot`);
+      return true;
+    }
+    return false;
+  }
+
   _nameFor(pid) {
     if (!pid) return '?';
     const seat = this.S.seats?.find(s => s.pid === pid);
-    return seat?.name || 'Unknown';
+    const spectator = this.S.spectators?.find(s => s.pid === pid);
+    return (seat || spectator)?.name || 'Unknown';
   }
 
   _syncState(st) {

@@ -249,7 +249,7 @@ export class MatOverlay {
  * @param {{isRotated: () => boolean, onDone?: (m:{tl:[number,number],br:[number,number]})=>void, onCancel?: ()=>void}} opts
  * @returns {() => void} cancel function
  */
-export function calibrate(tileEl, { isRotated, onDone, onCancel }) {
+export function calibrate(tileEl, { isRotated, onDone, onCancel, save = true }) {
   const banner = document.createElement('div');
   banner.className = 'calib-banner';
   Object.assign(banner.style, {
@@ -287,7 +287,7 @@ export function calibrate(tileEl, { isRotated, onDone, onCancel }) {
     if (clicks.length === 1) { setStep(2); return; }
     done = true;
     const m = { tl: clicks[0], br: clicks[1] };
-    saveMat(m);
+    if (save) saveMat(m); // false when calibrating another player's camera
     cleanup();
     if (onDone) onDone(m);
   }

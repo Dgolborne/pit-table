@@ -1296,3 +1296,5 @@ html.phone-cam .room #controls select { min-height: 40px; }
   html.phone-cam .room:not(.is-hidden) #tiles { grid-column: 1; grid-row: 2; }
   html.phone-cam .room:not(.is-hidden) #controls { grid-column: 2; grid-row: 2; border-top: 0; }
 }
+/* Name chip: tap to link this browser to that seat (phone = camera, computer = controls), or tap your own to unlink. */
+.tile-top .name-chip { pointer-events: auto; cursor: pointer; }

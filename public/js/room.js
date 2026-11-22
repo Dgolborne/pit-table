@@ -52,6 +52,29 @@ function askShareFrame(pid) {
   }));
 }
 
+/** Ask the user to confirm an action; one prompt at a time, 30 s timeout = false. */
+let _confirmPrompt = null;
+function askConfirm(text, yesLabel) {
+  if (_confirmPrompt) return Promise.resolve(false);
+  return (_confirmPrompt = new Promise((resolve) => {
+    const box = document.createElement('div');
+    box.className = 'notification is-warning share-ask';
+    box.setAttribute('role', 'alertdialog');
+    const p = document.createElement('p');
+    p.textContent = text;
+    const row = document.createElement('div');
+    row.className = 'buttons mt-2';
+    const yes = document.createElement('button'); yes.className = 'button is-small is-dark share-yes'; yes.textContent = yesLabel;
+    const no = document.createElement('button'); no.className = 'button is-small share-no'; no.textContent = 'Cancel';
+    row.append(yes, no); box.append(p, row);
+    document.body.appendChild(box);
+    const done = (v) => { clearTimeout(t); box.remove(); _confirmPrompt = null; resolve(v); };
+    const t = setTimeout(() => done(false), 30000);
+    yes.onclick = () => done(true);
+    no.onclick = () => done(false);
+  }));
+}
+
 function toast(msg) {
   const t = $('#toast');
   if (!t) return;
@@ -84,6 +107,17 @@ document.addEventListener('pointerdown', () => {
   S.unmuteHint = false;
 }, { capture: true });
 
+/** Read a saved linked-seat record for this game; null when absent or malformed. */
+function readLink(id) {
+  try {
+    const raw = localStorage.getItem(`pit:link:${id}`);
+    if (!raw) return null;
+    const o = JSON.parse(raw);
+    if (typeof o?.pid === 'string' && o.pid.length < 64 && typeof o?.token === 'string' && o.token.length < 512) return { pid: o.pid, token: o.token };
+    return null;
+  } catch (_) { return null; }
+}
+
 function icons() { window.lucide?.createIcons(); }
 
 async function boot() {
@@ -91,8 +125,16 @@ async function boot() {
   if (!/^[a-z0-9]{8}$/.test(S.id)) { location.href = '/'; return; }
   S.token = getToken(S.id);
   if (!S.token) { showJoinPanel(); return; }
+  const link = readLink(S.id);
+  if (link) { S.linked = link; S.meshToken = S.token; S.token = link.token; }
   try { await enterRoom(); }
   catch (e) {
+    if (S.linked && e instanceof ApiError && (e.status === 401 || e.status === 404)) {
+      localStorage.removeItem(`pit:link:${S.id}`);
+      toast('That seat is gone — unlinked');
+      setTimeout(() => location.reload(), 800);
+      return;
+    }
     if (e instanceof ApiError && (e.status === 401 || e.status === 404)) {
       S.prevToken = getToken(S.id); clearToken(S.id); showJoinPanel(); // keep it: proves this pid is ours on rejoin
     } else toast(e.message);
@@ -163,13 +205,14 @@ async function doJoin(as) {
 async function enterRoom() {
   $('#room').classList.remove('is-hidden');
   await refreshState();
+  S.mePid = S.linked ? me().pid : S.you.pid; // my own identity on the mesh (differs from S.you.pid when linked)
   S.cards = await loadCards();
   S.myMode = S.seats.find((s) => s.pid === S.you.pid)?.mode || 'cam';
-  if (S.you.role === 'player' && S.myMode !== 'digital') await startCamera();
+  if (S.you.role === 'player' && S.myMode !== 'digital' && !S.linked) await startCamera();
   const { iceServers } = await api('GET', '/api/ice');
   S.mesh = new Mesh({
-    selfPid: S.you.pid, iceServers,
-    send: (to, data) => api('POST', `/api/games/${S.id}/signal`, { to, data }, S.token),
+    selfPid: S.mePid, iceServers,
+    send: (to, data) => api('POST', `/api/games/${S.id}/signal`, { to, data }, S.meshToken || S.token),
     onTrack: (pid, stream) => {
       S.remoteStreams.set(pid, stream);
       const v = document.querySelector(`.tile[data-pid="${pid}"] video`);
@@ -202,7 +245,7 @@ async function enterRoom() {
   initMirrorZoom(document.getElementById('tiles'));
   if (S.localStream) S.mesh.setLocalStream(S.localStream);
   S.cardUI = new CardUI({
-    cards: S.cards, selfPid: S.you.pid,
+    cards: S.cards, selfPid: S.mePid,
     sendData: (pid, o) => S.mesh.sendData(pid, o),
     getVideo: (pid) => document.querySelector(`.tile[data-pid="${pid}"] video`),
     isRotated: (pid) => S.rotated.has(pid),
@@ -216,6 +259,9 @@ async function enterRoom() {
   initMobileNav();
   S.turnsUI = new TurnsUI({
     S, toast, cards: S.cards,
+    sendTo: (pid, o) => S.mesh?.sendData(pid, o),
+    isLocalCam: (pid) => pid === S.you?.pid && !S.linked,
+    targetPid: () => document.querySelector('#tiles .tile.is-focus')?.dataset.pid || S.you?.pid,
     act: async (body) => {
       const res = await api('POST', `/api/games/${S.id}/action`, body, S.token);
       if (res && res.seq) S.mesh?.broadcast({ t: 'seq', seq: res.seq });
@@ -236,6 +282,10 @@ async function enterRoom() {
   // Phones keep the recognizer (pitch tracking + full-res answers for other players) but never show guesses.
   if (!new URLSearchParams(location.search).has('norecog')) setTimeout(() => S.cardUI?.startRecognizer(), 1500);
   bindControls();
+  if (S.linked) {
+    const name = S.seats.find((s) => s.pid === S.you?.pid)?.name || 'that player';
+    toast(`This browser controls the seat of ${name}. Tap your name to unlink.`);
+  }
   icons();
 }
 
@@ -367,6 +417,7 @@ function cycleCamRotation() {
 function watchOrientation() {
   const v = document.querySelector(`.tile[data-pid="${S.you?.pid}"] video`);
   if (!v || v.dataset.orientWatch) return;
+  if (S.linked) return; // the camera is on the linked device
   v.dataset.orientWatch = '1';
   const check = () => {
     const tile = v.closest('.tile');
@@ -422,8 +473,31 @@ function handleData(pid, obj) {
   if (!obj || typeof obj !== 'object') return;
   if (obj.t === 'seq' && obj.seq > S.seq) { refreshState(); return; }
   if (obj.t === 'life') { updateLifeDisplay(obj.pid, obj.life); return; }
+  if (obj.t === 'link-req' || obj.t === 'link-ok' || obj.t === 'link-no') { handleLink(pid, obj); return; }
+  if ((obj.t === 'mat-set' || obj.t === 'spot-set')) { if (S.you?.role === 'player' && !S.linked) S.turnsUI?.applyRemote(pid, obj); return; }
   if ((obj.t === 'board' || obj.t === 'board-req') && S.dtable?.handleData(pid, obj)) return;
   S.cardUI?.handleData(pid, obj);
+}
+
+/** Handle linked-seat messages: approve a request, store the token on approval, or report a decline. */
+async function handleLink(pid, obj) {
+  const who = S.seats?.find((s) => s.pid === pid)?.name || S.spectators?.find((s) => s.pid === pid)?.name || 'Someone';
+  if (obj.t === 'link-req') {
+    if (!(S.you?.role === 'player' && !S.linked)) return;
+    const mySeat = S.seats.find((s) => s.pid === S.you?.pid);
+    if (mySeat?.mode === 'digital') return;
+    const ok = await askConfirm(`${who} wants to control your seat from another browser (life, turns, hero, chat). Your camera stays on this device.`, 'Allow');
+    S.mesh?.sendData(pid, ok ? { t: 'link-ok', pid: S.you.pid, token: S.token } : { t: 'link-no' });
+  } else if (obj.t === 'link-ok') {
+    if (!(S.linkReq === pid && obj.pid === pid && typeof obj.token === 'string' && obj.token.length < 512)) return;
+    localStorage.setItem(`pit:link:${S.id}`, JSON.stringify({ pid, token: obj.token }));
+    toast('Linked: this browser now controls that seat');
+    setTimeout(() => location.reload(), 700);
+  } else if (obj.t === 'link-no') {
+    if (S.linkReq !== pid) return;
+    S.linkReq = null;
+    toast(`${who} declined`);
+  }
 }
 
 /** Show my interactive board when my seat plays digital cards; re-render every digital tile mirror. */
@@ -557,7 +631,7 @@ function renderTiles() {
 
 /** Name chip for a tile header (top right). */
 function tileTopHtml(seat, self) {
-  return `<span class="pt-chip name-chip"><span class="dot ${seat.online ? 'on' : 'off'}"></span> ${escapeHtml(seat.name)}${self ? ' (you)' : ''}</span>`;
+  return `<span class="pt-chip name-chip" title="${self ? (S.linked ? 'Tap to unlink this browser' : 'You') : 'Tap to control this seat from this browser'}"><span class="dot ${seat.online ? 'on' : 'off'}"></span> ${escapeHtml(seat.name)}${self ? ' (you)' : ''}</span>`;
 }
 
 /** Hero strip along the bottom of a tile. Your own tile offers "Choose hero" until you pick one. */
@@ -618,7 +692,7 @@ function buildOccupiedTile(tile, seat) {
   tile.className = 'tile' + (self ? ' is-self' : '') + (S.rotated.has(seat.pid) ? ' is-rotated' : '') + (seat.life <= 5 ? ' low-life' : '');
   tile.dataset.pid = seat.pid;
   tile.dataset.seat = seat.seat;
-  const stream = self ? S.localStream : S.remoteStreams.get(seat.pid);
+  const stream = self && !S.linked ? S.localStream : S.remoteStreams.get(seat.pid);
   tile.innerHTML = `
     <video playsinline autoplay ${self ? 'muted' : ''}></video>
     <div class="recog-box"></div>
@@ -651,7 +725,7 @@ function updateOccupiedTile(tile, seat) {
   const strip = tile.querySelector('.tile-hero');
   if (strip && strip.dataset.html !== heroHtml) { strip.innerHTML = heroHtml; strip.dataset.html = heroHtml; }
   const v = tile.querySelector('video');
-  const stream = self ? S.localStream : S.remoteStreams.get(seat.pid);
+  const stream = self && !S.linked ? S.localStream : S.remoteStreams.get(seat.pid);
   if (stream && v.srcObject !== stream) { v.srcObject = stream; playVideo(v); }
   if (stream) clearWait(tile);
 }
@@ -720,9 +794,9 @@ function stopLoops() {
 
 async function heartbeat() {
   try {
-    const res = await api('POST', `/api/games/${S.id}/heartbeat`, {}, S.token);
+    const res = await api('POST', `/api/games/${S.id}/heartbeat`, {}, S.meshToken || S.token);
     if (res.seq !== S.seq) await refreshState();
-    const peers = (res.online || []).filter(p => p !== S.you.pid &&
+    const peers = (res.online || []).filter(p => p !== S.mePid &&
       (S.seats.some(s => s.pid === p) || S.spectators.some(s => s.pid === p)));
     S.mesh?.sync(peers);
     S.lastHb = Date.now();
@@ -732,7 +806,7 @@ async function heartbeat() {
 
 async function signalPoll() {
   try {
-    const res = await api('GET', `/api/games/${S.id}/signal`, undefined, S.token);
+    const res = await api('GET', `/api/games/${S.id}/signal`, undefined, S.meshToken || S.token);
     for (const m of res.messages || []) S.mesh?.handleSignal(m.from, m.data);
   } catch { /* ignore */ }
   const stats = S.mesh?.stats() || [];
@@ -807,6 +881,26 @@ function bindControls() {
   $('#life-save').onclick = saveLife;
 }
 
+/** Click a name chip: unlink if it is your own linked seat, otherwise ask to link that seat. */
+async function onNameChip(pid) {
+  if (!pid) return;
+  if (pid === S.you?.pid) {
+    if (S.linked && await askConfirm('Unlink this browser from the seat? The camera device keeps the seat.', 'Unlink')) {
+      localStorage.removeItem(`pit:link:${S.id}`);
+      location.reload();
+    }
+    return;
+  }
+  const seat = S.seats.find((s) => s.pid === pid);
+  if (!seat) return;
+  if (seat.mode === 'digital') { toast('Digital seats cannot be linked'); return; }
+  if (S.linked) { toast('Unlink first: tap your own name'); return; }
+  if (!(await askConfirm(`Control the seat of ${seat.name} from this browser? Their device will be asked to approve.`, 'Ask'))) return;
+  S.linkReq = pid;
+  const sent = S.mesh?.sendData(pid, { t: 'link-req' });
+  toast(sent ? `Waiting for approval on the device of ${seat.name}` : `Not connected to ${seat.name} yet`);
+}
+
 function onTileClick(e) {
   const btn = e.target.closest('.life-minus, .life-plus');
   if (btn) { handleLifeDelta(btn, e); return; }
@@ -814,6 +908,8 @@ function onTileClick(e) {
   if (val) { openLifeModal(val.closest('.tile').dataset.pid); return; }
   const foc = e.target.closest('.tile-focus');
   if (foc) { setFocus(foc.closest('.tile').dataset.pid); return; }
+  const chip = e.target.closest('.name-chip');
+  if (chip) { onNameChip(chip.closest('.tile')?.dataset.pid); return; }
   const hero = e.target.closest('.hero-chip');
   if (hero && hero.closest('.tile').dataset.pid === S.you?.pid) { S.cardUI?.openHeroPicker(); return; }
   const inv = e.target.closest('.invite-btn');
@@ -936,6 +1032,7 @@ function copyInvite() {
 }
 
 async function leaveRoom() {
+  if (S.linked) { localStorage.removeItem(`pit:link:${S.id}`); location.reload(); return; }
   const btn = $('#btn-leave');
   if (!S.leaveArmed) {
     S.leaveArmed = true;
