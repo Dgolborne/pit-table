@@ -39,6 +39,14 @@
       <p id="jp-error" class="help is-danger"></p>
       <button id="jp-join" class="button btn-grad is-fullwidth">Take a seat</button>
       <button id="jp-spectate" class="button btn-ghost is-fullwidth mt-2">Spectate</button>
+      <details class="jp-seatcode mt-4">
+        <summary class="pt-muted is-size-7">Already seated on another device? Use your seat code</summary>
+        <div class="field has-addons mt-2">
+          <div class="control is-expanded"><input id="jp-code" class="input" type="text" maxlength="9" placeholder="Seat code, e.g. K7P2QX" autocomplete="off" autocapitalize="characters"></div>
+          <div class="control"><button id="jp-claim" class="button btn-grad">Use my seat</button></div>
+        </div>
+        <p class="help pt-muted">The code is shown on the device that took the seat (in its controls).</p>
+      </details>
       <div class="has-text-centered mt-4">
         <a href="/" class="pt-muted is-size-7"><i data-lucide="arrow-left"></i> Back to lobby</a>
       </div>
@@ -126,6 +134,8 @@
       <button id="btn-phonecam" class="button is-small btn-ghost is-hidden">Camera-only view</button>
       <button id="ctl-digital" class="ctrl" title="Play with digital cards"><i data-lucide="layers"></i></button>
       <button id="btn-hero" class="button btn-grad is-small"><i data-lucide="crown"></i> Choose hero</button>
+      <button id="btn-seatcode" class="button is-small btn-ghost is-hidden" title="Use this code on your other device (phone camera + computer)"><i data-lucide="key-round"></i>&nbsp;<span>Seat code</span></button>
+      <button id="btn-usecode" class="button is-small btn-ghost is-hidden" title="Control your seat from this device"><i data-lucide="key-round"></i>&nbsp;Enter seat code</button>
       <span id="recog-status" class="pt-chip">Card recognition: off</span>
     </footer>
 

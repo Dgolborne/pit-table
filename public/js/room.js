@@ -144,6 +144,7 @@ async function boot() {
 async function showJoinPanel() {
   $('#jp-join').onclick = () => doJoin('player');
   $('#jp-spectate').onclick = () => doJoin('spectator');
+  $('#jp-claim').onclick = async () => { const code = $('#jp-code').value.trim(); if (!code) { $('#jp-error').textContent = 'Enter your seat code'; return; } try { await claimWithCode(code, $('#jp-name').value.trim()); } catch (e) { $('#jp-error').textContent = codeError(e); } };
   document.querySelectorAll('[data-jp-mode]').forEach((b) => {
     b.onclick = () => {
       S.joinMode = b.dataset.jpMode === 'digital' ? 'digital' : 'cam';
@@ -173,6 +174,28 @@ async function showJoinPanel() {
     $('#jp-spectate').focus();
   }
   icons();
+}
+
+/** Claim a seat using a 6-character code from another device. */
+async function claimWithCode(code, name) {
+  const body = { pid: me().pid, name: name || 'Second screen', code };
+  const proof = getToken(S.id) || S.prevToken;
+  if (proof) body.token = proof;
+  const res = await api('POST', `/api/games/${S.id}/claim`, body);
+  if (name) setName(name);
+  setToken(S.id, res.token);
+  if (res.seatPid !== me().pid) localStorage.setItem(`pit:link:${S.id}`, JSON.stringify({ pid: res.seatPid, token: res.seatToken }));
+  else localStorage.removeItem(`pit:link:${S.id}`);
+  location.reload();
+}
+
+/** Map a claim error code to a user-friendly message. */
+function codeError(e) {
+  if (e.code === 'bad_code') return 'Wrong seat code';
+  if (e.code === 'rate_limited') return 'Too many tries — wait a few minutes';
+  if (e.code === 'already_seated') return 'This browser already has its own seat here';
+  if (e.code === 'pid_taken') return 'This browser is already at the table';
+  return e.message;
 }
 
 async function doJoin(as) {
@@ -834,6 +857,61 @@ async function toggleSeatMode() {
   } catch (e) { toast(e.message); }
 }
 
+/** Prompt the user for a seat code; resolves the trimmed value or null on cancel/timeout. */
+function askCode() {
+  return new Promise((resolve) => {
+    const box = document.createElement('div');
+    box.className = 'notification is-warning share-ask';
+    box.setAttribute('role', 'alertdialog');
+    const p = document.createElement('p');
+    p.textContent = 'Enter the seat code shown on your other device';
+    const input = document.createElement('input');
+    input.className = 'input is-small mt-2';
+    input.maxLength = 9;
+    const row = document.createElement('div');
+    row.className = 'buttons mt-2';
+    const yes = document.createElement('button'); yes.className = 'button is-small is-dark share-yes'; yes.textContent = 'Use seat';
+    const no = document.createElement('button'); no.className = 'button is-small share-no'; no.textContent = 'Cancel';
+    row.append(yes, no); box.append(p, input, row);
+    document.body.appendChild(box);
+    let done = false;
+    const finish = (v) => { if (done) return; done = true; clearTimeout(t); box.remove(); resolve(v); };
+    const t = setTimeout(() => finish(null), 60000);
+    yes.onclick = () => finish(input.value.trim() || null);
+    no.onclick = () => finish(null);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); finish(input.value.trim() || null); } });
+    input.focus();
+  });
+}
+
+/** Show the seat-code button (for camera players) or the enter-code button (for spectators). */
+async function showSeatCode() {
+  const btn = $('#btn-seatcode');
+  const use = $('#btn-usecode');
+  if (!btn || !use) return;
+  if (S.you?.role === 'player' && !S.linked) {
+    btn.classList.remove('is-hidden');
+    use.classList.add('is-hidden');
+    const key = `pit:scode:${S.id}:${S.you.pid}`;
+    let code = localStorage.getItem(key);
+    if (!code) {
+      try {
+        code = (await api('POST', `/api/games/${S.id}/seatcode`, {}, S.token)).code;
+        localStorage.setItem(key, code);
+      } catch { btn.classList.add('is-hidden'); return; }
+    }
+    btn.querySelector('span').textContent = `Seat code ${code}`;
+    btn.onclick = () => navigator.clipboard?.writeText(code).then(() => toast('Seat code copied — enter it on your other device'), () => toast(`Seat code: ${code}`));
+  } else if (S.you?.role === 'spectator' && !S.linked) {
+    use.classList.remove('is-hidden');
+    btn.classList.add('is-hidden');
+    use.onclick = async () => { const code = await askCode(); if (!code) return; try { await claimWithCode(code, me()?.name); } catch (e) { toast(codeError(e)); } };
+  } else {
+    btn.classList.add('is-hidden');
+    use.classList.add('is-hidden');
+  }
+}
+
 function bindControls() {
   const md = $('#ctl-digital');
   if (md) {
@@ -885,6 +963,7 @@ function bindControls() {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModals(); });
   $$('[data-close], .modal-background').forEach(el => el.onclick = closeModals);
   $('#life-save').onclick = saveLife;
+  showSeatCode();
 }
 
 /** Click a name chip: unlink if it is your own linked seat, otherwise ask to link that seat. */

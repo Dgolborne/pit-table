@@ -1298,3 +1298,5 @@ html.phone-cam .room #controls select { min-height: 40px; }
 }
 /* Name chip: tap to link this browser to that seat (phone = camera, computer = controls), or tap your own to unlink. */
 .tile-top .name-chip { pointer-events: auto; cursor: pointer; }
+/* While calibrating / picking a pitch spot, clicks must reach the video, not chips or buttons on top of it. */
+.tile:has(.calib-banner) .tile-overlay, .tile:has(.calib-banner) .tile-overlay * { pointer-events: none !important; }

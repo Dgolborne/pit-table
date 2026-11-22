@@ -397,3 +397,81 @@ test(`digital seat mode + log ${runId}`, async () => {
   const specLog = await api('POST', `/api/games/${g.json.id}/action`, { type: 'log', text: 'plays X' }, spec.json.token);
   assert.equal(specLog.status, 403);
 });
+
+test(`seat code claim ${runId}`, async () => {
+  const ownerPid = pid();
+  const createRes = await api('POST', '/api/games', {
+    format: 'Ultimate Pit Fight',
+    language: 'English',
+    visibility: 'public',
+    seatLimit: 2,
+    playerName: 'Owner',
+    pid: ownerPid,
+  });
+  assert.equal(createRes.status, 201);
+  const gameId = createRes.json.id;
+  const ownerToken = createRes.json.token;
+
+  // Owner generates a seat code
+  const scRes = await api('POST', `/api/games/${gameId}/seatcode`, {}, ownerToken);
+  assert.equal(scRes.status, 200);
+  assert.match(scRes.json.code, /^[A-HJ-NP-Z2-9]{6}$/);
+  const realCode = scRes.json.code;
+
+  // Spectator tries to generate a seat code -> 403
+  const specPid = pid();
+  const joinRes = await api('POST', `/api/games/${gameId}/join`, {
+    pid: specPid,
+    as: 'spectator',
+    name: 'Spec',
+  });
+  assert.equal(joinRes.status, 200);
+  const specToken = joinRes.json.token;
+  const scSpecRes = await api('POST', `/api/games/${gameId}/seatcode`, {}, specToken);
+  assert.equal(scSpecRes.status, 403);
+
+  // Claim with wrong code -> 403 bad_code
+  let wrongCode = 'ZZZZZZ';
+  if (wrongCode === realCode) wrongCode = 'YYYYYY';
+  const claimWrongPid = pid();
+  const claimWrongRes = await api('POST', `/api/games/${gameId}/claim`, {
+    pid: claimWrongPid,
+    code: wrongCode,
+  });
+  assert.equal(claimWrongRes.status, 403);
+  assert.equal(claimWrongRes.json.error, 'bad_code');
+
+  // Claim with real code (lower-cased + dash in middle) -> 200
+  const companionPid = pid();
+  const normalizedCode = realCode.toLowerCase().slice(0, 3) + '-' + realCode.toLowerCase().slice(3);
+  const claimRes = await api('POST', `/api/games/${gameId}/claim`, {
+    pid: companionPid,
+    code: normalizedCode,
+  });
+  assert.equal(claimRes.status, 200);
+  assert.equal(claimRes.json.seatPid, ownerPid);
+
+  // GET state with seatToken -> you.pid === ownerPid
+  const stateSeatRes = await api('GET', `/api/games/${gameId}/state`, undefined, claimRes.json.seatToken);
+  assert.equal(stateSeatRes.status, 200);
+  assert.equal(stateSeatRes.json.you.pid, ownerPid);
+
+  // GET state with companion token -> you.pid === companionPid, role spectator
+  const stateCompRes = await api('GET', `/api/games/${gameId}/state`, undefined, claimRes.json.token);
+  assert.equal(stateCompRes.status, 200);
+  assert.equal(stateCompRes.json.you.pid, companionPid);
+  assert.equal(stateCompRes.json.you.role, 'spectator');
+
+  // Owner generates a new seat code (old one invalidated)
+  const scRes2 = await api('POST', `/api/games/${gameId}/seatcode`, {}, ownerToken);
+  assert.equal(scRes2.status, 200);
+  assert.notEqual(scRes2.json.code, realCode);
+
+  // Claim with OLD code and another new pid -> 403
+  const oldClaimPid = pid();
+  const claimOldRes = await api('POST', `/api/games/${gameId}/claim`, {
+    pid: oldClaimPid,
+    code: realCode,
+  });
+  assert.equal(claimOldRes.status, 403);
+});
