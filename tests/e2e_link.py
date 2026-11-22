@@ -213,6 +213,16 @@ async def main():
 
         await desk.screenshot(path=str(OUT / "desk-linked.png"))
 
+        # ---- 3b. linkedNoCamControls: camera/mic controls are hidden on the linked computer ----
+        try:
+            vis = [await desk.locator(sel).is_visible() for sel in ("#ctl-mic", "#ctl-cam", "#sel-camera", "#sel-mic", "#ctl-rotate")]
+            checks["linkedNoCamControls"] = not any(vis)
+            if any(vis):
+                notes["linkedNoCamControls"] = str(vis)
+        except Exception as e:
+            checks["linkedNoCamControls"] = False
+            notes["linkedNoCamControls"] = str(e)
+
         # ---- 4. linkedLifeChange ----
         try:
             before = await phone.evaluate(f"() => {{ const s = window.__pit.seats; for (const k in s) if (s[k].pid === '{pp}') return s[k].life; return null; }}")

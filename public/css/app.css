@@ -1310,3 +1310,7 @@ html.phone-cam .kick-btn { display: none !important; }
 /* Spotlight with a single player: one full-width column. */
 #tiles.has-focus.is-solo { grid-template-columns: minmax(0, 1fr) !important; }
 #tiles.has-focus.is-solo .tile.is-focus { grid-column: 1 !important; grid-row: 1 / -1 !important; }
+/* Linked computer: the camera and mic live on the other device, so their controls are hidden here. */
+html.is-linked #ctl-mic, html.is-linked #ctl-cam, html.is-linked #ctl-rotate,
+html.is-linked .select:has(#sel-camera), html.is-linked .select:has(#sel-mic),
+html.is-linked #wrap-zoom, html.is-linked #wrap-focus { display: none !important; }

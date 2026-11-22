@@ -126,7 +126,7 @@ async function boot() {
   S.token = getToken(S.id);
   if (!S.token) { showJoinPanel(); return; }
   const link = readLink(S.id);
-  if (link) { S.linked = link; S.meshToken = S.token; S.token = link.token; }
+  if (link) { S.linked = link; S.meshToken = S.token; S.token = link.token; document.documentElement.classList.add('is-linked'); }
   try { await enterRoom(); }
   catch (e) {
     if (S.linked && e instanceof ApiError && (e.status === 401 || e.status === 404)) {
