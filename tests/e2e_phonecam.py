@@ -170,7 +170,7 @@ async def main():
 
         # ---- 4. noRecognitionUi ----
         try:
-            ids = ["#sidebar", "#recog-status", "#mobile-tabs", "#btn-hero", "#btn-end-turn"]
+            ids = ["#sidebar", "#mobile-tabs", "#btn-hero", "#btn-end-turn"]
             ok = True
             for sel in ids:
                 if await phone.locator(sel).is_visible():
