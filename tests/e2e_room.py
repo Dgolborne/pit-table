@@ -331,6 +331,9 @@ async def main():
 
             # Helper to compute hover point on a tile video
             async def hover_card(pg, tile_pid, nx, ny):
+                # Clicking a small spotlight-side tile only makes it large: spotlight it first.
+                if await pg.evaluate("(pid) => { const t = document.querySelector(`.tile[data-pid=\"${pid}\"]`); if (t && t.closest('#tiles.has-focus') && !t.classList.contains('is-focus')) { t.querySelector('.tile-focus')?.click(); return true; } return false; }", tile_pid):
+                    await asyncio.sleep(0.8)
                 info = await pg.evaluate(
                     """(pid) => {
                         const tile = document.querySelector('.tile[data-pid="' + pid + '"]');

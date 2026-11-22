@@ -261,7 +261,13 @@ async function enterRoom() {
     S, toast, cards: S.cards,
     sendTo: (pid, o) => S.mesh?.sendData(pid, o),
     isLocalCam: (pid) => pid === S.you?.pid && !S.linked,
-    targetPid: () => document.querySelector('#tiles .tile.is-focus')?.dataset.pid || S.you?.pid,
+    // Calibrate / pitch spot target: the player I spotlighted by hand, else my own seat, else (spectators) the large tile.
+    targetPid: () => {
+      const picked = S.focusPid && S.focusPid !== 'none' && document.querySelector(`#tiles .tile.is-focus[data-pid="${S.focusPid}"]`);
+      if (picked) return S.focusPid;
+      if (S.you?.role === 'player') return S.you.pid;
+      return document.querySelector('#tiles .tile.is-focus')?.dataset.pid || null;
+    },
     act: async (body) => {
       const res = await api('POST', `/api/games/${S.id}/action`, body, S.token);
       if (res && res.seq) S.mesh?.broadcast({ t: 'seq', seq: res.seq });

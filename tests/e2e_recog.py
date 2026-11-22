@@ -157,6 +157,9 @@ async def main():
             connect_seconds = time.monotonic() - start
 
             async def point(page, pid, nx, ny):
+                # Clicking a small spotlight-side tile only makes it large: spotlight it first.
+                if await page.evaluate("(pid) => { const t = document.querySelector(`.tile[data-pid=\"${pid}\"]`); if (t && t.closest('#tiles.has-focus') && !t.classList.contains('is-focus')) { t.querySelector('.tile-focus')?.click(); return true; } return false; }", pid):
+                    await asyncio.sleep(0.8)
                 return await page.evaluate(
                     """([pid, nx, ny]) => {
                         const el = document.querySelector(`.tile[data-pid="${pid}"] video`);

@@ -241,9 +241,12 @@ async def main():
         # ---- 5. remoteCalibrate ----
         try:
             tile = other.locator(f'.tile[data-pid="{pp}"]')
-            if not await tile.evaluate("el => el.classList.contains('is-focus')"):
+            # Manual spotlight pick (a default spotlight would toggle back to the grid on first click).
+            if await tile.evaluate("el => el.classList.contains('is-focus')"):
                 await tile.locator(".tile-focus").click()
-                await asyncio.sleep(0.5)
+                await asyncio.sleep(0.4)
+            await tile.locator(".tile-focus").click()
+            await asyncio.sleep(0.5)
             await other.evaluate("() => localStorage.removeItem('pit:mat')")
             await other.locator("#btn-calibrate").click()
             await click_norm(other, pp, 0.2, 0.2)
