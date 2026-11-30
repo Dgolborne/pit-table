@@ -136,7 +136,7 @@ async function getPeerStats(pc, pid) {
         path = {
           l: localCand ? localCand.candidateType : null,
           r: remoteCand ? remoteCand.candidateType : null,
-          proto: pair.protocol || null,
+          proto: (localCand && localCand.protocol) || null,
         };
       }
     } else {
@@ -149,7 +149,7 @@ async function getPeerStats(pc, pid) {
           path = {
             l: localCand ? localCand.candidateType : null,
             r: remoteCand ? remoteCand.candidateType : null,
-            proto: report.protocol || null,
+            proto: (localCand && localCand.protocol) || null,
           };
           break;
         }
