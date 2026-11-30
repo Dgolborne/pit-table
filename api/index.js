@@ -3,6 +3,9 @@ import * as lobby from '../lib/lobby.js';
 import * as seatcode from '../lib/seatcode.js';
 import * as game from '../lib/game.js';
 import * as feedback from '../lib/feedback.js';
+import * as telemetry from '../lib/telemetry.js';
+
+const SLOW_MS = 1500;
 
 const routes = [
   { method: 'GET', path: /^\/api\/health$/, handler: lobby.health, needsRedis: true },
@@ -20,6 +23,7 @@ const routes = [
   { method: 'POST', path: /^\/api\/games\/([a-z0-9]{8})\/signal$/, handler: game.sendSignal, needsRedis: true },
   { method: 'GET', path: /^\/api\/games\/([a-z0-9]{8})\/signal$/, handler: game.recvSignal, needsRedis: true },
   { method: 'POST', path: /^\/api\/games\/([a-z0-9]{8})\/feedback$/, handler: feedback.submit, needsRedis: true, maxBody: 1_000_000 },
+  { method: 'POST', path: /^\/api\/games\/([a-z0-9]{8})\/telemetry$/, handler: telemetry.submit, needsRedis: true, maxBody: 20000 },
 ];
 
 function sendJson(res, status, json) {
@@ -90,6 +94,22 @@ export default async function handler(req, res) {
     return sendJson(res, 405, { error: 'method_not_allowed' });
   }
 
+  const t0 = Date.now();
+
+  function respond(status, json) {
+    sendJson(res, status, json);
+    const ms = Date.now() - t0;
+    if (ms > SLOW_MS || status >= 500) {
+      console.warn(JSON.stringify({
+        evt: status >= 500 ? 'api_error' : 'api_slow',
+        method,
+        path: pathname.replace(/[a-z0-9]{8}/, ':id'),
+        status,
+        ms,
+      }));
+    }
+  }
+
   const m = pathname.match(matchedRoute.path);
   const params = {};
   if (m && m[1]) params.id = m[1];
@@ -99,7 +119,7 @@ export default async function handler(req, res) {
     body = await readBody(req, matchedRoute.maxBody);
   } catch (err) {
     if (err instanceof HttpError) {
-      return sendJson(res, err.status, { error: err.code, message: err.message });
+      return respond(err.status, { error: err.code, message: err.message });
     }
     throw err;
   }
@@ -110,7 +130,7 @@ export default async function handler(req, res) {
       redis = await getRedis();
     } catch (err) {
       console.error(err);
-      return sendJson(res, 500, { error: 'internal' });
+      return respond(500, { error: 'internal' });
     }
   }
 
@@ -119,12 +139,12 @@ export default async function handler(req, res) {
   try {
     const result = await matchedRoute.handler(ctx);
     const status = result.status || 200;
-    return sendJson(res, status, result.json);
+    return respond(status, result.json);
   } catch (err) {
     if (err instanceof HttpError) {
-      return sendJson(res, err.status, { error: err.code, message: err.message });
+      return respond(err.status, { error: err.code, message: err.message });
     }
     console.error(err);
-    return sendJson(res, 500, { error: 'internal' });
+    return respond(500, { error: 'internal' });
   }
 }

@@ -1,3 +1,4 @@
+import { noteApi } from './telemetry.js';
 // public/js/api.js
 /**
  * Shared client module for Pit Table.
@@ -96,6 +97,7 @@ export function clearToken(gameId) {
  * @returns {Promise<any>} Parsed JSON response.
  */
 export async function api(method, path, body, token) {
+  const t0 = performance.now();
   const headers = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers['Authorization'] = 'Bearer ' + token;
@@ -108,8 +110,10 @@ export async function api(method, path, body, token) {
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch (err) {
+    noteApi(method, path, performance.now() - t0, 0);
     throw new ApiError(0, 'network', err.message);
   }
+  noteApi(method, path, performance.now() - t0, res.status);
 
   let json = null;
   try {

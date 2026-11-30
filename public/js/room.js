@@ -2,6 +2,7 @@ import { initMobileNav } from './mobile-nav.js';
 import { createOrientedStream, autoRotation } from './cam-orient.js';
 import { api, ApiError, me, setName, getToken, setToken, clearToken, loadCards, escapeHtml, cardImg } from './api.js';
 import { Mesh } from './rtc.js';
+import { startTelemetry, stopTelemetry, noteEvent } from './telemetry.js';
 import { CardUI } from './cards-ui.js';
 import { TurnsUI } from './turns-ui.js';
 import { clearMat, clearPitchSpot } from './mat.js';
@@ -242,9 +243,11 @@ async function enterRoom() {
       if (v) { v.srcObject = stream; playVideo(v); clearWait(v.closest('.tile')); }
     },
     onData: (pid, obj) => handleData(pid, obj),
-    onPeerState: (pid, state) => { S.peerStates.set(pid, state); updateConnStatus(); },
+    onPeerState: (pid, state) => { S.peerStates.set(pid, state); updateConnStatus(); noteEvent('peer', { pid, state }); },
     onDataOpen: (pid) => S.dtable?.onDataOpen(pid),
   });
+  // Performance telemetry every 30 s (pull with scripts/dev/pull-telemetry.mjs <gameId>)
+  startTelemetry({ gameId: S.id, getToken: () => S.meshToken || S.token, getMesh: () => S.mesh });
   S.dtable = new DigitalTable({
     gameId: S.id, selfPid: S.you.pid, cards: S.cards,
     sendData: (pid, o) => S.mesh.sendData(pid, o),
@@ -835,6 +838,7 @@ function onRemoved() {
   if (S.removed) return;
   S.removed = true;
   stopLoops();
+  stopTelemetry();
   if (S.linked) localStorage.removeItem(`pit:link:${S.id}`);
   else clearToken(S.id);
   toast(S.linked ? 'The seat you controlled was removed' : 'You were removed from your seat');

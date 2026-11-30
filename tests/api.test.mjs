@@ -371,6 +371,67 @@ test(`feedback rejects oversized frame ${runId}`, async () => {
   assert.ok(r.status === 400 || r.status === 413, `expected 400 or 413, got ${r.status}`);
 });
 
+test(`telemetry requires auth ${runId}`, async () => {
+  const res = await api('POST', `/api/games/${gameId}/telemetry`, { v: 1 });
+  assert.equal(res.status, 401);
+});
+
+test(`telemetry rejects array body ${runId}`, async () => {
+  const res = await api('POST', `/api/games/${gameId}/telemetry`, [1, 2, 3], hostToken);
+  assert.equal(res.status, 400);
+});
+
+test(`telemetry rejects oversized report ${runId}`, async () => {
+  const res = await api(
+    'POST',
+    `/api/games/${gameId}/telemetry`,
+    { v: 1, big: 'x'.repeat(17000) },
+    hostToken
+  );
+  assert.equal(res.status, 413);
+});
+
+test(`telemetry stores a report ${runId}`, async () => {
+  const res = await api(
+    'POST',
+    `/api/games/${gameId}/telemetry`,
+    {
+      v: 1,
+      t: Date.now(),
+      dt: 30000,
+      vis: 'visible',
+      ua: 'Test|Node',
+      peers: {},
+      api: { 'POST heartbeat': { n: 6, err: 0, p50: 40, p95: 80, max: 90 } },
+      ev: [],
+      errs: { n: 0, last: [] },
+    },
+    hostToken
+  );
+  assert.equal(res.status, 200);
+  assert.equal(res.json.ok, true);
+});
+
+test(`telemetry rate limited ${runId}`, async () => {
+  const body = { v: 1, t: Date.now(), dt: 30000, vis: 'visible', ua: 'Test|Node', peers: {}, api: {}, ev: [], errs: { n: 0, last: [] } };
+  const statuses = [];
+  let first429Json = null;
+
+  for (let i = 0; i < 8; i++) {
+    const res = await api('POST', `/api/games/${gameId}/telemetry`, body, hostToken);
+    statuses.push(res.status);
+    if (res.status === 429 && first429Json === null) {
+      first429Json = res.json;
+    }
+  }
+
+  assert.ok(statuses.includes(429), 'expected at least one 429 in statuses');
+  for (const s of statuses) {
+    assert.ok(s === 200 || s === 429, `unexpected status ${s}`);
+  }
+  assert.equal(first429Json.error, 'rate_limited');
+});
+
 test(`digital seat mode + log ${runId}`, async () => {
   const hostPid = pid();
   const g = await api('POST', '/api/games', { format: 'Blitz', language: 'English', visibility: 'private', seatLimit: 2, playerName: 'DigiHost', pid: hostPid, mode: 'digital' });
