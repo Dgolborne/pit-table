@@ -112,11 +112,7 @@ async def body(pw, checks, details):
     await ok(checks, "noInkWhileCalibrating", n1 == n0)
 
     # Cancel calibration
-    cancel_btn = await a.evaluate("() => { const btn = document.querySelector('.calib-banner button'); return !!btn; }")
-    if cancel_btn:
-        await a.click(".calib-banner button")
-    else:
-        await a.keyboard.press("Escape")
+    await a.keyboard.press("Escape")
     calib_cancelled = False
     try:
         await until(a, "() => !document.querySelector('.calib-banner')", 5)
@@ -126,6 +122,8 @@ async def body(pw, checks, details):
     await ok(checks, "calibCancelled", calib_cancelled)
 
     # Drag again after calibration cancelled
+    if await js(a, "() => document.querySelector('#ctl-draw')?.getAttribute('aria-pressed')") != 'true':
+        await a.click("#ctl-draw")
     r_a2 = await box(a, pidA)
     await drag(a, r_a2, 0.3, 0.4, 0.6, 0.55)
     ink_after = False
@@ -135,7 +133,8 @@ async def body(pw, checks, details):
     except TimeoutError:
         pass
     await ok(checks, "inkAfterCalibration", ink_after)
-    await a.keyboard.press("Escape")
+    if await js(a, "() => document.querySelector('#ctl-draw')?.getAttribute('aria-pressed')") == 'true':
+        await a.click("#ctl-draw")
 
     # ---- 5. toolButtonsToggle ----
     await a.click("#ctl-draw")

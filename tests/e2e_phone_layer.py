@@ -116,6 +116,16 @@ async def main():
                 pass
             await asyncio.sleep(1)
 
+        deadline = asyncio.get_event_loop().time() + 30
+        while asyncio.get_event_loop().time() < deadline:
+            try:
+                if await phone.evaluate("() => !!document.querySelector('.tile.is-self .tl-layer')"):
+                    break
+            except Exception:
+                pass
+            await asyncio.sleep(0.5)
+        details["phoneTiles"] = await phone.evaluate("() => [...document.querySelectorAll('.tile')].map(t => t.className + ' | layer=' + !!t.querySelector('.tl-layer'))")
+
         # ---- phoneHasLayer ----
         try:
             has_layer = await phone.evaluate("() => !!document.querySelector('.tile.is-self .tl-layer')")
