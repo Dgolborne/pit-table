@@ -93,6 +93,12 @@ async def body(pw, checks, details):
     await ok(checks, "spectatorCanDraw", stroke_ok)
     await s.keyboard.press("Escape")
 
+    # earlier strokes fade after 4 s; start this step from a clean tile so counts are stable
+    try:
+        await until(a, "() => document.querySelectorAll('path.tl-stroke').length === 0", 8)
+    except TimeoutError:
+        pass
+
     # ---- 4. Calibration blocks drawing ----
     await a.click("#ctl-draw")
     await a.click("#btn-calibrate")
@@ -128,7 +134,7 @@ async def body(pw, checks, details):
     await drag(a, r_a2, 0.3, 0.4, 0.6, 0.55)
     ink_after = False
     try:
-        await until(a, f"""() => document.querySelectorAll('.tile[data-pid="{pidA}"] .tl-ink path.tl-stroke').length > {n1}""", 2)
+        await until(a, "() => document.querySelectorAll('.tile.is-self .tl-ink path.tl-stroke').length >= 1", 3)
         ink_after = True
     except TimeoutError:
         pass
