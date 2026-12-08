@@ -17,6 +17,9 @@ const FIT_OUTER_WEIGHT = 0.3;
 const FIT_OUTSET = 0.08;
 /** Cards mostly lie upright in the camera picture: a sideways fit must be clearly better to win. */
 const FIT_LANDSCAPE_FACTOR = 0.8;
+/** Number of rectangle fits handed to the matcher, and how far apart their centres must be (fraction of card width). */
+const FIT_KEEP = 3;
+const FIT_DISTINCT_FRAC = 0.3;
 
 /**
  * Detect a card quad in an image around a user-pointed pixel.
@@ -235,6 +238,20 @@ export function detectCard(cv, img, px, py, opts = {}) {
   return orderAndReturn(quad, 'box', cardW * cardH);
 }
 
+/** Keep the best few candidates whose centres are clearly apart (or whose orientation differs). */
+function keepFit(top, cand, minDist) {
+  for (let i = 0; i < top.length; i++) {
+    const e = top[i];
+    if (e.orient === cand.orient && Math.hypot(e.cx - cand.cx, e.cy - cand.cy) < minDist) {
+      if (cand.score > e.score) { top[i] = cand; top.sort((x, y) => y.score - x.score); }
+      return;
+    }
+  }
+  top.push(cand);
+  top.sort((a, b) => b.score - a.score);
+  if (top.length > FIT_KEEP) top.length = FIT_KEEP;
+}
+
 /**
  * Fit a card-sized rectangle around a clicked point by edge strength along its border.
  * @param {{data: Uint8ClampedArray, width: number, height: number}} img RGBA image
@@ -259,10 +276,7 @@ export function fitCardBox(img, px, py, cardW) {
   const step = Math.max(2, Math.round(cardW * FIT_STEP_FRAC));
   // Edges are 2 px wide but the search grid is coarser: widen them so a candidate one step off still scores.
   const grad = boxBlur(gradientMagnitude(img, x0, y0, rw, rh), rw, rh, Math.ceil(step / 2));
-  let bestScore = -Infinity;
-  let bestCorners = null;
-  let bestW = cardW;
-  let bestH = cardH;
+  const top = [];
   const scores = [];
 
   for (let orient = 0; orient < 2; orient++) {
@@ -291,11 +305,9 @@ export function fitCardBox(img, px, py, cardW) {
             const outer = ringMean(grad, rw, rh, x0, y0, outerCorners, true);
             const score = (inner - FIT_OUTER_WEIGHT * outer) * (orient === 1 ? FIT_LANDSCAPE_FACTOR : 1);
             scores.push(score);
-            if (score > bestScore) {
-              bestScore = score;
-              bestCorners = corners; // already in image coordinates
-              bestW = sw;
-              bestH = sh;
+            const minDist = FIT_DISTINCT_FRAC * cardW;
+            if (top.length < FIT_KEEP || score > top[top.length - 1].score) {
+              keepFit(top, { score, corners, w: sw, h: sh, cx, cy, orient }, minDist);
             }
           }
         }
@@ -303,10 +315,12 @@ export function fitCardBox(img, px, py, cardW) {
     }
   }
 
-  if (!bestCorners || scores.length === 0) return null;
+  if (top.length === 0) return null;
   const med = median(scores);
-  if (bestScore < FIT_MIN_RATIO * Math.max(med, 1e-6)) return null;
-  return orderAndReturn(bestCorners, 'fit', bestW * bestH);
+  if (top[0].score < FIT_MIN_RATIO * Math.max(med, 1e-6)) return null;
+  const first = orderAndReturn(top[0].corners, 'fit', top[0].w * top[0].h);
+  first.alts = top.slice(1).map((c) => orderAndReturn(c.corners, 'fit', c.w * c.h));
+  return first;
 }
 
 /**

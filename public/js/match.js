@@ -247,6 +247,8 @@ function detectInBox(cv, img, b, detectOpts) {
 export const SLEEVE_INSETS = [0, -0.05, 0.045, -0.09];
 /** Max time spent on extra outline hypotheses before settling for the best so far. */
 export const HYP_BUDGET_MS = 6000;
+/** Insets tried on a rectangle fit (its size already comes from the camera's usual card size). */
+const FIT_INSETS = [0, 0.045];
 
 export async function recognizeAt(ctx, img, px, py, opts = {}) {
   const t0 = globalThis.performance?.now() ?? Date.now();
@@ -256,9 +258,11 @@ export async function recognizeAt(ctx, img, px, py, opts = {}) {
     : opts.box ? detectInBox(ctx.cv, img, opts.box, opts.detect) : detectCard(ctx.cv, img, px, py, opts.detect);
   // Hypotheses: best outline (bare, then sleeve inset), then runner-up outlines. Later ones only run while
   // the best match so far is unconfident, so a confident first match costs nothing extra.
-  const hyps = (det.method !== 'box' ? (opts.insets ?? SLEEVE_INSETS) : [0]).map((inset) => ({ d: det, inset }));
+  const insets = det.method === 'box' ? [0] : det.method === 'fit' ? FIT_INSETS : (opts.insets ?? SLEEVE_INSETS);
+  const hyps = insets.map((inset) => ({ d: det, inset }));
   // Runner-up outlines are opt-in: no measurable gain in eval.
-  if (opts.alts === true) for (const a of det.alts ?? []) hyps.push({ d: a, inset: 0 });
+  // Runner-up outlines are opt-in, except for rectangle fits: there the matcher decides between the best few positions.
+  if (opts.alts === true || det.method === 'fit') for (const a of det.alts ?? []) hyps.push({ d: a, inset: 0 });
   let best = null;
   for (const h of hyps) {
     if (best && confidence(best.results) >= (opts.insetBelowConf ?? 0.5)) break;
@@ -271,7 +275,7 @@ export async function recognizeAt(ctx, img, px, py, opts = {}) {
       const feat = await featurize(canon, ctx.model);
       const results = ctx.index.search(feat, opts.search);
       if (!best || (results[0]?.score ?? -Infinity) > best.topScore) {
-        best = { results, rotation: rot, pitch: feat.pitch, canon, inset: h.inset, quad, feat, topScore: results[0]?.score ?? -Infinity };
+        best = { results, rotation: rot, pitch: feat.pitch, canon, inset: h.inset, quad, feat, d: h.d, topScore: results[0]?.score ?? -Infinity };
       }
     }
   }
@@ -279,7 +283,7 @@ export async function recognizeAt(ctx, img, px, py, opts = {}) {
   const t1 = globalThis.performance?.now() ?? Date.now();
   return {
     results: best.results,
-    det: { ...det, quad: best.quad },
+    det: { ...(best.d || det), quad: best.quad },
     rotation: best.rotation,
     inset: best.inset,
     pitch: best.pitch,
