@@ -202,19 +202,6 @@ html.phone-cam .life-dock {
   display: none;
 }
 
-@media (min-width: 769px) {
-  #tiles.has-focus .tile:not(.is-focus) .tile-life {
-    grid-template-areas: "v v" "m p";
-  }
-
-  #tiles.has-focus .tile:not(.is-focus) .life-minus,
-  #tiles.has-focus .tile:not(.is-focus) .life-plus {
-    display: block;
-    height: 22px;
-    font-size: .9rem;
-  }
-}
-
 /* ---------- Pitch colour switch ---------- */
 
 .pitch-switch {

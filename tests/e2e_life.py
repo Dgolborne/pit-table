@@ -36,7 +36,7 @@ async def wait(pred, timeout, poll=2.0):
 
 ALL_CHECKS = [
     "dockVisibleBob", "spotlightOnAlice", "dockShows12", "ownTileShows12",
-    "aliceSees12", "serverLife12", "smallTileButtons", "aliceDock21",
+    "aliceSees12", "serverLife12", "aliceDock21",
     "bobSeesAlice21", "lowLifeClass",
 ]
 
@@ -147,14 +147,6 @@ async def main():
                     for x in s.get("seats", [])))(http_json("GET",
                     f"{BASE}/api/games/{game_id}/state", token=tokenA))), timeout=10, poll=0.5)
             except TimeoutError:
-                pass
-
-            try:
-                checks["smallTileButtons"] = await pB.evaluate(
-                    "()=>{const t=document.querySelector('#tiles.has-focus .tile[data-pid]:not(.is-focus)');"
-                    "if(!t)return false;const b=t.querySelector('.life-plus');"
-                    "return !!b&&b.getBoundingClientRect().height>10;}")
-            except Exception:
                 pass
 
             try:
