@@ -428,8 +428,8 @@ export class CardUI {
         this.sendData(pid, { t: 'snap-req', rid });
       }
       // Teach the recognizer: a confirmed or corrected guess becomes a learned example for everyone.
-      if (extra.correctedTo) this.teach(result, this.cards[extra.correctedTo.cardIndex], 'fix');
-      else if (verdict === 'up') this.teach(result, this.resolveCard(result)?.card, 'up');
+      if (extra.correctedTo) this.teach(result, this.cards[extra.correctedTo.cardIndex], 'fix', pid);
+      else if (verdict === 'up') this.teach(result, this.resolveCard(result)?.card, 'up', pid);
       if (status) status.textContent = extra.correctedTo ? `Corrected to ${extra.correctedTo.name} — saved as a test case`
         : verdict === 'down' ? 'Thanks — saved. Which card was it?' : 'Thanks!';
       return rid;
@@ -621,8 +621,17 @@ export class CardUI {
   }
 
   /** Remember that this crop (its embedding) shows `card`: at once in this browser, and on the server for everyone. */
-  teach(result, card, kind) {
+  teach(result, card, kind, pid) {
     if (!result || !result.fa || !result.ff || !card || !card.id || !this.indexVer) return;
+    // Never learn from a bad outline (measured on real reports: such crops match each other, not the card):
+    // the centred fallback box, or an outline far from this camera's usual card size.
+    if (result.method === 'box') return;
+    const usual = pid ? this.sizeOpts(pid)?.cardWNorm : null;
+    if (usual && result.quad) {
+      const [a, b] = result.quad;
+      const w = Math.hypot(b[0] - a[0], (b[1] - a[1]) * 9 / 16);
+      if (w < usual * 0.6 || w > usual * 1.6) return;
+    }
     const ci = this.indexById.get(card.id);
     if (ci == null) return;
     this.worker?.postMessage({ type: 'learned', items: [{ ci, a: result.fa, f: result.ff }] });
