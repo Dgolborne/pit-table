@@ -15,6 +15,8 @@ const FIT_MIN_RATIO = 1.35;
 /** Weight of the penalty for edges just outside the candidate (keeps the fit from locking onto an inner frame). */
 const FIT_OUTER_WEIGHT = 0.3;
 const FIT_OUTSET = 0.08;
+/** Cards mostly lie upright in the camera picture: a sideways fit must be clearly better to win. */
+const FIT_LANDSCAPE_FACTOR = 0.8;
 
 /**
  * Detect a card quad in an image around a user-pointed pixel.
@@ -287,7 +289,7 @@ export function fitCardBox(img, px, py, cardW) {
             const outerCorners = rectCorners(cx, cy, sw * (1 + 2 * FIT_OUTSET), sh * (1 + 2 * FIT_OUTSET), aRad);
             const inner = ringMean(grad, rw, rh, x0, y0, corners);
             const outer = ringMean(grad, rw, rh, x0, y0, outerCorners, true);
-            const score = inner - FIT_OUTER_WEIGHT * outer;
+            const score = (inner - FIT_OUTER_WEIGHT * outer) * (orient === 1 ? FIT_LANDSCAPE_FACTOR : 1);
             scores.push(score);
             if (score > bestScore) {
               bestScore = score;
