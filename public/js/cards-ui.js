@@ -623,6 +623,8 @@ export class CardUI {
   /** Remember that this crop (its embedding) shows `card`: at once in this browser, and on the server for everyone. */
   teach(result, card, kind, pid) {
     if (!result || !result.fa || !result.ff || !card || !card.id || !this.indexVer) return;
+    // Automated browsers (E2E tests) must not teach the shared recognizer unless a test asks for it.
+    if (navigator.webdriver && !window.__pitTeach) return;
     // Never learn from a bad outline (measured on real reports: such crops match each other, not the card):
     // the centred fallback box, or an outline far from this camera's usual card size.
     if (result.method === 'box') return;

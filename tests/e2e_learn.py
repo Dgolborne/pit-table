@@ -29,6 +29,7 @@ async def body(pw, checks, details):
     real_ver = await js(b, """() => {
         const ui = window.__pit.cardUI;
         window.__realVer = ui.indexVer;
+        window.__pitTeach = true; // automated browsers do not teach unless asked
         ui.indexVer = 'test-e2e';
         return window.__realVer;
     }""")
