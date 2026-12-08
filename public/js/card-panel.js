@@ -36,7 +36,7 @@ export function renderPitchSwitch(el, variants, current, onPick) {
   }
 
   el._pitchHandler = (e) => {
-    const btn = e.target.closest('.pitch-btn');
+    const btn = e.target.closest('.pcol-btn');
     if (!btn || !el.contains(btn)) return;
     if (btn.disabled || btn.classList.contains('is-current')) return;
     const pitch = Number(btn.dataset.pitch);
@@ -48,16 +48,16 @@ export function renderPitchSwitch(el, variants, current, onPick) {
   for (const { pitch, key, label } of PITCH_COLOURS) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = `pitch-btn pitch-btn-${key}`;
+    btn.className = `pcol-btn pcol-btn-${key}`;
     btn.dataset.pitch = String(pitch);
 
     const dot = document.createElement('span');
-    dot.className = 'pitch-btn-dot';
+    dot.className = 'pcol-btn-dot';
     btn.appendChild(dot);
     btn.appendChild(document.createTextNode(label));
 
     const num = document.createElement('span');
-    num.className = 'pitch-btn-num';
+    num.className = 'pcol-btn-num';
     num.textContent = String(pitch);
     btn.appendChild(num);
 
@@ -113,7 +113,7 @@ export function loadKeywords() {
  * @returns {string} text with symbols replaced
  */
 function replaceSymbols(s) {
-  return s.replace(/\{([rpdih])\}/g, (_, k) => SYMBOL_MAP[k] || `{${k}}`);
+  return s.replace(/(\d?)\{([rpdih])\}/g, (_, d, k) => (d ? d + ' ' : '') + SYMBOL_MAP[k]);
 }
 
 /**

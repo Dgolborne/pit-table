@@ -211,7 +211,7 @@ html.phone-cam .life-dock {
   margin-top: 8px;
 }
 
-.pitch-btn {
+.pcol-btn {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -227,30 +227,30 @@ html.phone-cam .life-dock {
   transition: opacity .15s, transform .1s, box-shadow .15s;
 }
 
-.pitch-btn-red { background: #b91c1c; }
-.pitch-btn-yellow { background: #a16207; }
-.pitch-btn-blue { background: #1d4ed8; }
+.pcol-btn-red { background: #b91c1c; }
+.pcol-btn-yellow { background: #a16207; }
+.pcol-btn-blue { background: #1d4ed8; }
 
-.pitch-btn:hover:not(:disabled) { opacity: .9; }
-.pitch-btn:active:not(:disabled) { transform: scale(.97); }
+.pcol-btn:hover:not(:disabled) { opacity: .9; }
+.pcol-btn:active:not(:disabled) { transform: scale(.97); }
 
-.pitch-btn.is-current {
+.pcol-btn.is-current {
   opacity: 1;
   border-color: #fff;
   box-shadow: 0 0 0 2px rgba(255,255,255,.25), 0 4px 14px rgba(0,0,0,.45);
 }
 
-.pitch-btn-red.is-current { background: #ef4444; }
-.pitch-btn-yellow.is-current { background: #eab308; color: #1a1300; }
-.pitch-btn-blue.is-current { background: #3b82f6; }
+.pcol-btn-red.is-current { background: #ef4444; }
+.pcol-btn-yellow.is-current { background: #eab308; color: #1a1300; }
+.pcol-btn-blue.is-current { background: #3b82f6; }
 
-.pitch-btn:disabled {
+.pcol-btn:disabled {
   opacity: .18;
   cursor: not-allowed;
   filter: grayscale(.6);
 }
 
-.pitch-btn-dot {
+.pcol-btn-dot {
   width: 10px;
   height: 10px;
   border-radius: 50%;
@@ -258,7 +258,7 @@ html.phone-cam .life-dock {
   opacity: .9;
 }
 
-.pitch-btn-num {
+.pcol-btn-num {
   font-size: .75rem;
   padding: 0 6px;
   border-radius: 999px;

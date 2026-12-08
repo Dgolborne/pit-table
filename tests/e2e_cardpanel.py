@@ -106,7 +106,7 @@ async def main():
             checks["switchShown"] = await page.evaluate(
                 "()=>{const s=document.querySelector('#pitch-switch');"
                 "if(!s||s.classList.contains('is-hidden'))return false;"
-                "return s.querySelectorAll('.pitch-btn').length===3;}")
+                "return s.querySelectorAll('.pcol-btn').length===3;}")
             checks["redCurrent"] = await page.evaluate(
                 "()=>{const b=document.querySelector('#pitch-switch [data-pitch=\"1\"]');"
                 "return !!b&&b.classList.contains('is-current')&&b.getAttribute('aria-pressed')==='true';}")
@@ -143,13 +143,13 @@ async def main():
 
             # Check 4: buttons big enough
             checks["buttonsBigEnough"] = await page.evaluate(
-                "()=>{const btns=document.querySelectorAll('.pitch-btn');"
+                "()=>{const btns=document.querySelectorAll('.pcol-btn');"
                 "return Array.from(btns).every(b=>b.getBoundingClientRect().height>=36);}")
 
             # Check 5: partial card - missing pitch disabled
             await show_card(test_cards["partial"]["id"])
             checks["missingDisabled"] = await page.evaluate("""(miss)=>{
-                const btns=document.querySelectorAll('#pitch-switch .pitch-btn');
+                const btns=document.querySelectorAll('#pitch-switch .pcol-btn');
                 let otherOk=true;
                 for(const b of btns){
                     const p=parseInt(b.dataset.pitch);
