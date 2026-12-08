@@ -4,7 +4,8 @@ import { CardNotes } from './card-notes.js';
 import { renderPitchSwitch, renderCardText, loadKeywords } from './card-panel.js';
 
 export class CardUI {
-  constructor({ cards, selfPid, sendData, getVideo, isRotated, onHeroPick, submitFeedback, askShare, toast, notesRequest }) {
+  constructor({ cards, selfPid, sendData, getVideo, isRotated, onHeroPick, submitFeedback, askShare, toast, notesRequest, onPinned }) {
+    this.onPinned = onPinned;
     const notesEl = document.getElementById('card-notes');
     this.notes = notesRequest && notesEl ? new CardNotes({ el: notesEl, request: notesRequest, toast }) : null;
     this.cards = cards;
@@ -308,6 +309,7 @@ export class CardUI {
       if (res) this.preview(res.card, { image: res.image, source: 'Recognized on camera', alts: res.alts, pin: { pid, result, name: res.card.name } });
       if (res) {
         this.lastPin = { pid, result, name: res.card.name };
+        if (this.onPinned && this.lastPinXY) this.onPinned(pid, this.lastPinXY.nx, this.lastPinXY.ny, res.card);
         window.dispatchEvent(new CustomEvent('pit:pinned'));
         const up = document.getElementById('fb-up');
         const down = document.getElementById('fb-down');

@@ -11,6 +11,7 @@ import { TablePanel } from './digital/table-panel.js';
 import { initMirrorZoom } from './digital/card-zoom.js';
 import { mountLifeDock, setLifeDock, showLifeDock } from './life-dock.js';
 import { maybeShowDiceRoll, noteRollLog } from './dice-ui.js';
+import { TileLayer } from './tile-layer.js';
 import { detectPhoneCam, setPhoneCam, watchDeviceOrientation, trackMismatchesScreen, isPortraitScreen, focusAt, cameraControls, setFocusDistance, setZoom, showFocusRing } from './phone-cam.js';
 
 /** Phone used as a webcam: only my own camera + camera/mic/mat setup; no card recognition. */
@@ -246,7 +247,7 @@ async function enterRoom() {
     },
     onData: (pid, obj) => handleData(pid, obj),
     onPeerState: (pid, state) => { S.peerStates.set(pid, state); updateConnStatus(); noteEvent('peer', { pid, state }); },
-    onDataOpen: (pid) => S.dtable?.onDataOpen(pid),
+    onDataOpen: (pid) => { S.dtable?.onDataOpen(pid); S.tileLayer?.onDataOpen(pid); },
   });
   // Performance telemetry every 30 s (pull with scripts/dev/pull-telemetry.mjs <gameId>)
   startTelemetry({ gameId: S.id, getToken: () => S.meshToken || S.token, getMesh: () => S.mesh });
@@ -272,6 +273,18 @@ async function enterRoom() {
   updateDigitalPanel();
   initMirrorZoom(document.getElementById('tiles'));
   if (S.localStream) S.mesh.setLocalStream(S.localStream);
+  S.tileLayer = new TileLayer({
+    gameId: S.id,
+    seatPid: () => (S.you?.role === 'player' ? S.you.pid : null),
+    isRotated: (pid) => S.rotated.has(pid),
+    canAuthor: (sender, tilePid) => sender === tilePid || S.spectators.some((s) => s.pid === sender && s.companion === tilePid),
+    colourOf: inkColour,
+    broadcast: (o) => S.mesh?.broadcast(o),
+    sendTo: (pid, o) => S.mesh?.sendData(pid, o) || false,
+    toast,
+    blocked: () => !!document.querySelector('.calib-banner'),
+  });
+  window.__tileLayer = S.tileLayer; // E2E hook
   S.cardUI = new CardUI({
     cards: S.cards, selfPid: S.mePid,
     sendData: (pid, o) => S.mesh.sendData(pid, o),
@@ -280,6 +293,7 @@ async function enterRoom() {
     onHeroPick: setHero,
     submitFeedback: (body) => api('POST', `/api/games/${S.id}/feedback`, body, S.token),
     askShare: (pid) => askShareFrame(pid),
+    onPinned: autoCounter,
     toast,
     notesRequest: (method, slug, body) => api(method, `/api/games/${S.id}/notes?card=${encodeURIComponent(slug)}`, body ?? undefined, S.token),
   });
@@ -506,6 +520,44 @@ async function populateCameras() {
   } catch { /* ignore */ }
 }
 
+const INK_COLOURS = ['#f472b6', '#38bdf8', '#a3e635', '#fbbf24', '#c084fc', '#fb7185'];
+
+/** Ink colour of a player: by seat; a linked browser uses the colour of its seat; spectators are white. */
+function inkColour(pid) {
+  let seat = S.seats.find((s) => s.pid === pid);
+  if (!seat) {
+    const comp = S.spectators.find((s) => s.pid === pid)?.companion;
+    seat = comp ? S.seats.find((s) => s.pid === comp) : null;
+  }
+  return seat ? INK_COLOURS[seat.seat % INK_COLOURS.length] : '#ffffff';
+}
+
+/** Put a counter on my own card when I identify a card that makes tokens or uses counters. */
+function autoCounter(pid, nx, ny, card) {
+  if (!(S.tileLayer && S.you?.role === 'player' && pid === S.you.pid)) return;
+  if (!((card.extras && card.extras.length) || /counter/i.test(card.text || ''))) return;
+  const near = (S.tileLayer.counters.get(pid) || []).some((c) => Math.hypot(c.x - nx, c.y - ny) < 0.05);
+  if (near) return;
+  const token = card.extras?.length ? S.cards.find((c) => c.id === card.extras[0]) : null;
+  const label = (token?.name || 'counter').slice(0, 24);
+  const id = S.tileLayer.addCounter(pid, nx, ny, label, 1);
+  if (id) toast(`Counter added on ${card.name} — tap × on it to remove`);
+}
+
+/** Switch the draw / counter tool (same tool again = off) and show the state on the buttons. */
+function setLayerTool(tool) {
+  if (!S.tileLayer) return;
+  const next = S.tileLayer.getTool() === tool ? null : tool;
+  S.tileLayer.setTool(next);
+  for (const name of ['draw', 'counter']) {
+    const b = $('#ctl-' + name);
+    if (b) {
+      b.classList.toggle('is-on', next === name);
+      b.setAttribute('aria-pressed', String(next === name));
+    }
+  }
+}
+
 function handleData(pid, obj) {
   if (!obj || typeof obj !== 'object') return;
   if (obj.t === 'seq' && obj.seq > S.seq) { refreshState(); return; }
@@ -513,6 +565,7 @@ function handleData(pid, obj) {
   if (obj.t === 'link-req' || obj.t === 'link-ok' || obj.t === 'link-no') { handleLink(pid, obj); return; }
   if ((obj.t === 'mat-set' || obj.t === 'spot-set')) { if (S.you?.role === 'player' && !S.linked) S.turnsUI?.applyRemote(pid, obj); return; }
   if ((obj.t === 'board' || obj.t === 'board-req') && S.dtable?.handleData(pid, obj)) return;
+  if (S.tileLayer?.handleData(pid, obj)) return;
   S.cardUI?.handleData(pid, obj);
 }
 
@@ -673,6 +726,7 @@ function renderTiles() {
     else if (seat) buildOccupiedTile(tile, seat);
     else buildEmptyTile(tile);
   }
+  S.tileLayer?.prune(S.seats.map((s) => s.pid));
   watchOrientation();
   applyFocus();
 }
@@ -761,6 +815,7 @@ function buildOccupiedTile(tile, seat) {
   const v = tile.querySelector('video');
   if (stream) { v.srcObject = stream; playVideo(v); }
   if (!phoneCam()) S.cardUI?.attachTile(tile, seat.pid);
+  S.tileLayer?.attach(tile, seat.pid);
 }
 
 /** Update an existing tile in place (keeps the <video> so streams don't blink). */
@@ -959,6 +1014,14 @@ function bindControls() {
     dice.classList.toggle('is-hidden', S.you?.role !== 'player');
     dice.onclick = (e) => { const b = e.target.closest('[data-roll]'); if (b) rollDie(Number(b.dataset.roll)); };
   }
+  const drawBtn = $('#ctl-draw');
+  if (drawBtn) drawBtn.onclick = () => setLayerTool('draw');
+  const ctrBtn = $('#ctl-counter');
+  if (ctrBtn) {
+    ctrBtn.classList.toggle('is-hidden', !(S.you?.role === 'player' && S.myMode !== 'digital'));
+    ctrBtn.onclick = () => setLayerTool('counter');
+  }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.tileLayer?.getTool()) setLayerTool(S.tileLayer.getTool()); });
   const tiles = $('#tiles');
   tiles.addEventListener('click', onTileClick);
   tiles.addEventListener('dblclick', (e) => {
@@ -1068,6 +1131,7 @@ function onTileClick(e) {
     const own = e.target.closest('.tile.is-self');
     if (own && e.target.closest('video') && !own.querySelector('.calib-banner, [class*="banner"]')) { tapToFocus(e, own); return; }
   }
+  if (S.tileLayer?.getTool()) return; // drawing / placing counters: a click must not change the spotlight
   // Spotlight: clicking a small tile in the side column makes it the large one.
   const small = e.target.closest('#tiles.has-focus .tile[data-pid]:not(.is-focus)');
   if (small && !e.target.closest('button, a, input, .tile-life, .dt-mirror .dt-card')) setFocus(small.dataset.pid);

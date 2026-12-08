@@ -460,3 +460,27 @@ html.phone-cam .life-dock {
   min-height: 0;
   resize: vertical;
 }
+
+/* Pit Table — tile-layer.css: ink (draw/point) and counters on camera tiles */
+.tl-layer { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+html.tl-tool-draw .tl-layer, html.tl-tool-counter .tl-layer { pointer-events: auto; cursor: crosshair; touch-action: none; }
+html.phone-cam .tl-layer { pointer-events: none !important; }
+.tl-ink { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.tl-stroke { stroke-width: 3px; stroke-linecap: round; stroke-linejoin: round; fill: none; filter: drop-shadow(0 0 2px rgba(0,0,0,.9)); opacity: 1; }
+.tl-stroke.tl-fade { animation: tl-fade 4s ease-in forwards; }
+@keyframes tl-fade { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+.tl-ping { fill: none; stroke-width: 3px; transform-box: fill-box; transform-origin: center; animation: tl-ping 1.5s ease-out forwards; filter: drop-shadow(0 0 2px rgba(0,0,0,.9)); }
+@keyframes tl-ping { 0% { transform: scale(.5); opacity: 1; } 100% { transform: scale(5); opacity: 0; } }
+.tl-counters { position: absolute; inset: 0; pointer-events: none; }
+.tl-counter { position: absolute; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 10px; background: rgba(8,10,18,.82); border: 2px solid #fbbf24; color: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.6); pointer-events: none; user-select: none; }
+.tl-counter.is-mine { pointer-events: auto; cursor: grab; touch-action: none; }
+.tl-c-val { min-width: 26px; text-align: center; font-weight: 800; font-size: 1.05rem; font-variant-numeric: tabular-nums; padding: 0 4px; }
+.tl-counter button { width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-weight: 700; line-height: 1; cursor: pointer; padding: 0; }
+.tl-counter button:hover { background: var(--line); }
+.tl-counter .tl-c-del { color: #fca5a5; }
+.tl-c-label { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 2px; white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis; font-size: .68rem; font-weight: 700; padding: 0 6px; border-radius: 999px; background: rgba(8,10,18,.82); color: #fde68a; }
+@media (pointer: coarse) { .tl-counter button { width: 32px; height: 32px; } }
+#tiles.has-focus .tile:not(.is-focus) .tl-counter button, #tiles.has-focus .tile:not(.is-focus) .tl-c-label { display: none; }
+#tiles.has-focus .tile:not(.is-focus) .tl-c-val { font-size: .8rem; min-width: 16px; }
+.ctrl.is-on { background: var(--accent2); color: #fff; box-shadow: 0 0 0 2px rgba(168,85,247,.4); }
+@media (prefers-reduced-motion: reduce) { .tl-ping { animation-duration: .01s; } }
