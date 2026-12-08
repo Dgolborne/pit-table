@@ -3,6 +3,19 @@ import { CANON_W, CANON_H } from './featurize.js';
 
 const CARD_ASPECT = 63 / 88;
 
+/** With a known card width, outlines whose area differs from one card by more than this factor are ignored. */
+const SIZE_TOL = 2.2;
+/** fitCardBox search: rotations (degrees), relative scales, perimeter samples per side, grid step as a fraction of card width. */
+const FIT_ANGLES = [-12, -6, 0, 6, 12];
+const FIT_SCALES = [0.9, 1, 1.1];
+const FIT_SAMPLES_PER_SIDE = 16;
+const FIT_STEP_FRAC = 1 / 16;
+/** The best fit must beat the median candidate by this factor, otherwise the plain centred box is used. */
+const FIT_MIN_RATIO = 1.35;
+/** Weight of the penalty for edges just outside the candidate (keeps the fit from locking onto an inner frame). */
+const FIT_OUTER_WEIGHT = 0.3;
+const FIT_OUTSET = 0.08;
+
 /**
  * Detect a card quad in an image around a user-pointed pixel.
  * @param {object} cv - Initialized OpenCV.js instance.
@@ -156,6 +169,7 @@ export function detectCard(cv, img, px, py, opts = {}) {
               // qualifying quad (the smallest would be the card's inner art/text frame).
               const qArea = fromHull || area;
               const expected = opts.cardW ? (opts.cardW * opts.cardW) / CARD_ASPECT : 0;
+              if (expected && Math.abs(Math.log(qArea / expected)) > Math.log(SIZE_TOL)) continue; // far from one card: not this card's outline
               const score = expected ? -Math.abs(Math.log(qArea / expected)) : qArea;
               (fromHull ? hullCands : cands).push({ area: qArea, score, corners: quadPts });
             } finally {
@@ -194,6 +208,12 @@ export function detectCard(cv, img, px, py, opts = {}) {
   if (!opts._retry) return detectCard(cv, img, px, py, { ...opts, _retry: true });
   if (!opts._thr) return detectCard(cv, img, px, py, { ...opts, _thr: true });
 
+  // Known card size but no usable outline: slide a card-sized rectangle around the click and keep the one whose border lies on the strongest edges.
+  if (opts.cardW != null) {
+    const fit = fitCardBox(img, px, py, opts.cardW);
+    if (fit) return fit;
+  }
+
   // Fallback box
   const cardW = opts.cardW != null ? opts.cardW : 0.16 * w;
   const cardH = cardW / CARD_ASPECT;
@@ -211,6 +231,204 @@ export function detectCard(cv, img, px, py, opts = {}) {
     [bx0, by0 + cardH]
   ];
   return orderAndReturn(quad, 'box', cardW * cardH);
+}
+
+/**
+ * Fit a card-sized rectangle around a clicked point by edge strength along its border.
+ * @param {{data: Uint8ClampedArray, width: number, height: number}} img RGBA image
+ * @param {number} px clicked x
+ * @param {number} py clicked y
+ * @param {number} cardW expected card width in pixels
+ * @returns {{quad: number[][], method: string, landscape: boolean, area: number}|null} null when no rectangle stands out
+ */
+export function fitCardBox(img, px, py, cardW) {
+  const cardH = cardW / CARD_ASPECT;
+  const side = Math.min(Math.ceil(3.2 * cardH), img.width, img.height);
+  let x0 = Math.round(px - side / 2);
+  let y0 = Math.round(py - side / 2);
+  if (x0 < 0) x0 = 0;
+  if (y0 < 0) y0 = 0;
+  if (x0 + side > img.width) x0 = img.width - side;
+  if (y0 + side > img.height) y0 = img.height - side;
+  const rw = Math.min(side, img.width);
+  const rh = Math.min(side, img.height);
+  if (rw < cardW || rh < cardW) return null;
+
+  const step = Math.max(2, Math.round(cardW * FIT_STEP_FRAC));
+  // Edges are 2 px wide but the search grid is coarser: widen them so a candidate one step off still scores.
+  const grad = boxBlur(gradientMagnitude(img, x0, y0, rw, rh), rw, rh, Math.ceil(step / 2));
+  let bestScore = -Infinity;
+  let bestCorners = null;
+  let bestW = cardW;
+  let bestH = cardH;
+  const scores = [];
+
+  for (let orient = 0; orient < 2; orient++) {
+    const ow = orient === 0 ? cardW : cardH;
+    const oh = orient === 0 ? cardH : cardW;
+    for (const scale of FIT_SCALES) {
+      const sw = ow * scale;
+      const sh = oh * scale;
+      for (const deg of FIT_ANGLES) {
+        const aRad = deg * Math.PI / 180;
+        const cxMin = Math.max(px - 0.45 * sw, x0);
+        const cxMax = Math.min(px + 0.45 * sw, x0 + rw);
+        const cyMin = Math.max(py - 0.45 * sh, y0);
+        const cyMax = Math.min(py + 0.45 * sh, y0 + rh);
+        for (let cx = Math.ceil(cxMin / step) * step; cx <= cxMax; cx += step) {
+          for (let cy = Math.ceil(cyMin / step) * step; cy <= cyMax; cy += step) {
+            const corners = rectCorners(cx, cy, sw, sh, aRad);
+            let skip = false;
+            for (let k = 0; k < 4; k++) {
+              if (corners[k][0] < x0 || corners[k][0] >= x0 + rw ||
+                  corners[k][1] < y0 || corners[k][1] >= y0 + rh) { skip = true; break; }
+            }
+            if (skip) continue;
+            const outerCorners = rectCorners(cx, cy, sw * (1 + 2 * FIT_OUTSET), sh * (1 + 2 * FIT_OUTSET), aRad);
+            const inner = ringMean(grad, rw, rh, x0, y0, corners);
+            const outer = ringMean(grad, rw, rh, x0, y0, outerCorners, true);
+            const score = inner - FIT_OUTER_WEIGHT * outer;
+            scores.push(score);
+            if (score > bestScore) {
+              bestScore = score;
+              bestCorners = corners; // already in image coordinates
+              bestW = sw;
+              bestH = sh;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (!bestCorners || scores.length === 0) return null;
+  const med = median(scores);
+  if (bestScore < FIT_MIN_RATIO * Math.max(med, 1e-6)) return null;
+  return orderAndReturn(bestCorners, 'fit', bestW * bestH);
+}
+
+/**
+ * Compute gradient magnitude over an ROI of the RGBA image.
+ * @param {{data: Uint8ClampedArray, width: number, height: number}} img
+ * @param {number} x0 ROI left in image coords
+ * @param {number} y0 ROI top in image coords
+ * @param {number} rw ROI width
+ * @param {number} rh ROI height
+ * @returns {Float32Array} gradient magnitude per pixel (rw * rh)
+ */
+function gradientMagnitude(img, x0, y0, rw, rh) {
+  const gray = new Float32Array(rw * rh);
+  for (let y = 0; y < rh; y++) {
+    for (let x = 0; x < rw; x++) {
+      const si = ((y0 + y) * img.width + (x0 + x)) * 4;
+      gray[y * rw + x] = 0.299 * img.data[si] + 0.587 * img.data[si + 1] + 0.114 * img.data[si + 2];
+    }
+  }
+  const grad = new Float32Array(rw * rh);
+  for (let y = 1; y < rh - 1; y++) {
+    for (let x = 1; x < rw - 1; x++) {
+      const idx = y * rw + x;
+      const gx = Math.abs(gray[idx + 1] - gray[idx - 1]);
+      const gy = Math.abs(gray[idx + rw] - gray[idx - rw]);
+      grad[idx] = gx + gy;
+    }
+  }
+  return grad;
+}
+
+/**
+ * Separable box blur (radius r) of a float map.
+ * @param {Float32Array} src input (w * h)
+ * @param {number} w width
+ * @param {number} h height
+ * @param {number} r radius in pixels
+ * @returns {Float32Array} blurred copy
+ */
+function boxBlur(src, w, h, r) {
+  const tmp = new Float32Array(w * h);
+  const out = new Float32Array(w * h);
+  const pass = (a, b, n, stride, lines, lineStride) => {
+    for (let l = 0; l < lines; l++) {
+      const base = l * lineStride;
+      let sum = 0;
+      for (let i = -r; i <= r; i++) sum += a[base + Math.min(n - 1, Math.max(0, i)) * stride];
+      for (let i = 0; i < n; i++) {
+        b[base + i * stride] = sum / (2 * r + 1);
+        sum += a[base + Math.min(n - 1, i + r + 1) * stride] - a[base + Math.max(0, i - r) * stride];
+      }
+    }
+  };
+  pass(src, tmp, w, 1, h, w);
+  pass(tmp, out, h, w, w, 1);
+  return out;
+}
+
+/**
+ * Compute four rotated rectangle corners around a centre.
+ * @param {number} cx centre x (image coords)
+ * @param {number} cy centre y (image coords)
+ * @param {number} w width before rotation
+ * @param {number} h height before rotation
+ * @param {number} a rotation angle in radians
+ * @returns {number[][]} four [x, y] corners TL, TR, BR, BL rotated around centre
+ */
+function rectCorners(cx, cy, w, h, a) {
+  const hw = w / 2;
+  const hh = h / 2;
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  return [
+    [cx + (-hw) * c - (-hh) * s, cy + (-hw) * s + (-hh) * c],
+    [cx + hw * c - (-hh) * s, cy + hw * s + (-hh) * c],
+    [cx + hw * c - hh * s, cy + hw * s + hh * c],
+    [cx + (-hw) * c - hh * s, cy + (-hw) * s + hh * c]
+  ];
+}
+
+/**
+ * Mean gradient sampled along the perimeter of a rectangle.
+ * @param {Float32Array} grad gradient magnitude array (rw * rh)
+ * @param {number} rw ROI width
+ * @param {number} rh ROI height
+ * @param {number} x0 ROI left in image coords
+ * @param {number} y0 ROI top in image coords
+ * @param {number[][]} corners four [x, y] corners in image coords
+ * @param {boolean} [clip=false] skip samples outside the ROI
+ * @returns {number} mean gradient along the perimeter
+ */
+function ringMean(grad, rw, rh, x0, y0, corners, clip = false) {
+  let sum = 0;
+  let count = 0;
+  for (let side = 0; side < 4; side++) {
+    const ax = corners[side][0];
+    const ay = corners[side][1];
+    const bx = corners[(side + 1) % 4][0];
+    const by = corners[(side + 1) % 4][1];
+    for (let i = 0; i < FIT_SAMPLES_PER_SIDE; i++) {
+      const t = i / FIT_SAMPLES_PER_SIDE;
+      const px = ax + (bx - ax) * t;
+      const py = ay + (by - ay) * t;
+      const gx = Math.round(px) - x0;
+      const gy = Math.round(py) - y0;
+      if (gx < 0 || gx >= rw || gy < 0 || gy >= rh) {
+        if (clip) continue;
+      }
+      sum += grad[gy * rw + gx];
+      count++;
+    }
+  }
+  return count > 0 ? sum / count : 0;
+}
+
+/**
+ * Median of a number array.
+ * @param {number[]} arr input values
+ * @returns {number} median value
+ */
+function median(arr) {
+  const sorted = [...arr].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
 /**
