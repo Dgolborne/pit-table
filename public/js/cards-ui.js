@@ -1,5 +1,6 @@
 // public/js/cards-ui.js
 import { cardImg, searchCards, escapeHtml, pitchClass } from './api.js';
+import { renderPitchSwitch } from './card-panel.js';
 
 export class CardUI {
   constructor({ cards, selfPid, sendData, getVideo, isRotated, onHeroPick, submitFeedback, askShare, toast }) {
@@ -297,7 +298,7 @@ export class CardUI {
       hover.style.top = top + 'px';
       hover.classList.add('show');
     } else if (mode === 'pin') {
-      if (res) this.preview(res.card, { image: res.image, source: 'Recognized on camera', alts: res.alts });
+      if (res) this.preview(res.card, { image: res.image, source: 'Recognized on camera', alts: res.alts, pin: { pid, result, name: res.card.name } });
       if (res) {
         this.lastPin = { pid, result, name: res.card.name };
         window.dispatchEvent(new CustomEvent('pit:pinned'));
@@ -460,7 +461,8 @@ export class CardUI {
   }
 
   // --- Sidebar preview ---
-  preview(card, { image, source, alts } = {}) {
+  preview(card, opts = {}) {
+    const { image, source, alts } = opts;
     const empty = document.getElementById('preview-empty');
     const pc = document.getElementById('preview-card');
     if (!empty || !pc) return;
@@ -506,6 +508,12 @@ export class CardUI {
       document.querySelector('.variant-nav').style.display = 'none';
     }
 
+    // Red / yellow / blue buttons replace the small ‹ › arrows when the card has colour versions.
+    const sw = document.getElementById('pitch-switch');
+    if (sw && renderPitchSwitch(sw, list, card, (v) => this.pickVariant(v, opts))) {
+      document.querySelector('.variant-nav').style.display = 'none';
+    }
+
     // Alts
     const altsEl = document.getElementById('preview-alts');
     if (altsEl) {
@@ -541,6 +549,16 @@ export class CardUI {
       };
     }
     this._currentCard = card;
+  }
+
+  /** Colour button picked. After a camera guess of the same card this is a correction: saved as a labelled report. */
+  async pickVariant(v, opts) {
+    const pin = opts.pin;
+    this.preview(v, { source: opts.source, alts: opts.alts, pin });
+    if (!pin || pin.name !== v.name) return;
+    this.lastPin = pin;
+    await this.sendFeedback('down', { correctedTo: { cardIndex: this.cards.indexOf(v), name: v.name, id: v.id ?? null }, pitchFix: true });
+    this.lastPin = null;
   }
 
   // --- Search ---

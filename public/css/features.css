@@ -214,3 +214,66 @@ html.phone-cam .life-dock {
     font-size: .9rem;
   }
 }
+
+/* ---------- Pitch colour switch ---------- */
+
+.pitch-switch {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.pitch-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  font-weight: 800;
+  font-size: .9rem;
+  cursor: pointer;
+  color: #fff;
+  opacity: .55;
+  transition: opacity .15s, transform .1s, box-shadow .15s;
+}
+
+.pitch-btn-red { background: #b91c1c; }
+.pitch-btn-yellow { background: #a16207; }
+.pitch-btn-blue { background: #1d4ed8; }
+
+.pitch-btn:hover:not(:disabled) { opacity: .9; }
+.pitch-btn:active:not(:disabled) { transform: scale(.97); }
+
+.pitch-btn.is-current {
+  opacity: 1;
+  border-color: #fff;
+  box-shadow: 0 0 0 2px rgba(255,255,255,.25), 0 4px 14px rgba(0,0,0,.45);
+}
+
+.pitch-btn-red.is-current { background: #ef4444; }
+.pitch-btn-yellow.is-current { background: #eab308; color: #1a1300; }
+.pitch-btn-blue.is-current { background: #3b82f6; }
+
+.pitch-btn:disabled {
+  opacity: .18;
+  cursor: not-allowed;
+  filter: grayscale(.6);
+}
+
+.pitch-btn-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: .9;
+}
+
+.pitch-btn-num {
+  font-size: .75rem;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(0,0,0,.28);
+}
