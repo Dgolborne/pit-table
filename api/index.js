@@ -5,6 +5,7 @@ import * as game from '../lib/game.js';
 import * as feedback from '../lib/feedback.js';
 import * as telemetry from '../lib/telemetry.js';
 import * as notes from '../lib/notes.js';
+import * as learn from '../lib/learn.js';
 
 const SLOW_MS = 1500;
 
@@ -28,6 +29,8 @@ const routes = [
   { method: 'GET', path: /^\/api\/games\/([a-z0-9]{8})\/notes$/, handler: notes.list, needsRedis: true, maxBody: 2000 },
   { method: 'POST', path: /^\/api\/games\/([a-z0-9]{8})\/notes$/, handler: notes.add, needsRedis: true, maxBody: 2000 },
   { method: 'DELETE', path: /^\/api\/games\/([a-z0-9]{8})\/notes$/, handler: notes.remove, needsRedis: true, maxBody: 2000 },
+  { method: 'GET', path: /^\/api\/games\/([a-z0-9]{8})\/learn$/, handler: learn.list, needsRedis: true, maxBody: 2000 },
+  { method: 'POST', path: /^\/api\/games\/([a-z0-9]{8})\/learn$/, handler: learn.add, needsRedis: true, maxBody: 4000 },
 ];
 
 function sendJson(res, status, json) {

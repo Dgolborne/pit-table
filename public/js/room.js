@@ -296,6 +296,9 @@ async function enterRoom() {
     onPinned: autoCounter,
     toast,
     notesRequest: (method, slug, body) => api(method, `/api/games/${S.id}/notes?card=${encodeURIComponent(slug)}`, body ?? undefined, S.token),
+    learnRequest: (method, arg) => (method === 'GET'
+      ? api('GET', `/api/games/${S.id}/learn?v=${encodeURIComponent(arg)}`, undefined, S.token)
+      : api('POST', `/api/games/${S.id}/learn`, arg, S.token)),
   });
   S.cardUI.bindSearch();
   S.cardUI.bindFeedback();

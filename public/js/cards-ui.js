@@ -8,8 +8,11 @@ const LOW_CONF = 0.33;
 import { renderPitchSwitch, renderCardText, loadKeywords } from './card-panel.js';
 
 export class CardUI {
-  constructor({ cards, selfPid, sendData, getVideo, isRotated, onHeroPick, submitFeedback, askShare, toast, notesRequest, onPinned }) {
+  constructor({ cards, selfPid, sendData, getVideo, isRotated, onHeroPick, submitFeedback, askShare, toast, notesRequest, onPinned, learnRequest }) {
     this.onPinned = onPinned;
+    this.learnRequest = learnRequest;
+    /** Version tag of the loaded index (learned examples belong to one index). */
+    this.indexVer = null;
     this.crop = new CropTransfer({ sendData, getOwnVideo: () => this.getVideo(this.selfPid) });
     /** Card width per camera as a fraction of the frame width, learned from confident outlines (last 9). */
     this.cardSizes = new Map();
@@ -32,6 +35,7 @@ export class CardUI {
     }
 
     this.cardsById = new Map(cards.map((c) => [c.id, c]));
+    this.indexById = new Map(cards.map((c, i) => [c.id, i]));
     this.glossary = {};
     loadKeywords().then((g) => { this.glossary = g; if (this._currentCard) this.renderText(this._currentCard); });
 
@@ -60,6 +64,8 @@ export class CardUI {
         if (status) status.textContent = `Card recognition: loading ${Math.round(m.pct)}%`;
       } else if (m.type === 'ready') {
         this.recogReady = true;
+        this.indexVer = m.ver || null;
+        this.loadLearned();
         if (status) { status.textContent = 'Card recognition: ready'; status.classList.add('is-green'); }
       } else if (m.type === 'error') {
         if (status) status.textContent = 'Card recognition: error';
@@ -356,7 +362,7 @@ export class CardUI {
       hover.style.top = top + 'px';
       hover.classList.add('show');
     } else if (mode === 'pin') {
-      if (res) this.preview(res.card, { image: res.image, source: 'Recognized on camera', alts: res.alts, conf: res.conf, pin: { pid, result, name: res.card.name } });
+      if (res) this.preview(res.card, { image: res.image, source: result.results?.[0]?.learned ? 'Recognized from an earlier confirmation' : 'Recognized on camera', alts: res.alts, conf: res.conf, pin: { pid, result, name: res.card.name } });
       if (res) {
         this.lastPin = { pid, result, name: res.card.name };
         if (this.onPinned && this.lastPinXY) this.onPinned(pid, this.lastPinXY.nx, this.lastPinXY.ny, res.card);
@@ -421,6 +427,9 @@ export class CardUI {
       if (pid !== this.selfPid) {
         this.sendData(pid, { t: 'snap-req', rid });
       }
+      // Teach the recognizer: a confirmed or corrected guess becomes a learned example for everyone.
+      if (extra.correctedTo) this.teach(result, this.cards[extra.correctedTo.cardIndex], 'fix');
+      else if (verdict === 'up') this.teach(result, this.resolveCard(result)?.card, 'up');
       if (status) status.textContent = extra.correctedTo ? `Corrected to ${extra.correctedTo.name} — saved as a test case`
         : verdict === 'down' ? 'Thanks — saved. Which card was it?' : 'Thanks!';
       return rid;
@@ -595,6 +604,31 @@ export class CardUI {
   renderText(card) {
     const el = document.getElementById('preview-text');
     if (el) renderCardText(el, card, { glossary: this.glossary, cardsById: this.cardsById, onCard: (c) => this.preview(c) });
+  }
+
+  /** Download the learned examples for this index and hand them to the recognizer. */
+  loadLearned() {
+    if (!this.learnRequest || !this.indexVer || !this.worker) return;
+    this.learnRequest('GET', this.indexVer).then((res) => {
+      const items = [];
+      for (const it of (res && Array.isArray(res.items) ? res.items : [])) {
+        const ci = this.indexById.get(it.c);
+        if (ci != null && typeof it.a === 'string' && typeof it.f === 'string') items.push({ ci, a: it.a, f: it.f });
+      }
+      this.learnedCount = items.length;
+      this.worker.postMessage({ type: 'learned', replace: true, items });
+    }).catch(() => { /* learning is optional: recognition works without it */ });
+  }
+
+  /** Remember that this crop (its embedding) shows `card`: at once in this browser, and on the server for everyone. */
+  teach(result, card, kind) {
+    if (!result || !result.fa || !result.ff || !card || !card.id || !this.indexVer) return;
+    const ci = this.indexById.get(card.id);
+    if (ci == null) return;
+    this.worker?.postMessage({ type: 'learned', items: [{ ci, a: result.fa, f: result.ff }] });
+    this.cache.clear();
+    this.learnRequest?.('POST', { v: this.indexVer, card: card.id, art: result.fa, full: result.ff, kind })
+      .catch(() => { /* optional */ });
   }
 
   /** Other candidates under the card. After an unsure camera guess they are large one-tap corrections. */
