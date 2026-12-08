@@ -29,7 +29,7 @@ const cid = (name) => `${name}-${runId}`;
 const mine = (items) => items.filter((it) => it.c.endsWith('-' + runId));
 
 /** Generate a base64 string of length 512 from a fill byte. */
-function b64(fill) { return Buffer.alloc(384, fill).toString('base64'); }
+function b64(fill) { return Buffer.alloc(768, fill).toString('base64'); }
 
 let gameId, hostToken, hostPid;
 let p2Pid, p2Token;
@@ -98,7 +98,7 @@ test(`4. validation errors -> 400 ${runId}`, async () => {
   const r2 = await api('POST', `/api/games/${gameId}/learn`, { ...base, art: 'short' }, hostToken);
   assert.equal(r2.status, 400);
 
-  const badArt = 'A'.repeat(511) + '*';
+  const badArt = 'A'.repeat(1023) + '*';
   const r3 = await api('POST', `/api/games/${gameId}/learn`, { ...base, art: badArt }, hostToken);
   assert.equal(r3.status, 400);
 
@@ -129,7 +129,7 @@ test(`5. spectator S can POST (kind fix) -> 200; GET returns 2 items newest firs
   assert.equal(items[0].c, cid('pummel-red'));
 });
 
-test(`6. per-card cap: P2 posts 10 rows for cap-test -> GET returns exactly 8 ${runId}`, async () => {
+test(`6. per-card cap: P2 posts 10 rows for cap-test -> GET returns exactly 6 ${runId}`, async () => {
   for (let i = 0; i < 10; i++) {
     const r = await api('POST', `/api/games/${gameId}/learn`, {
       v: VER, card: cid('cap-test'), art: b64(i), full: b64(i + 50), kind: 'up',
@@ -140,7 +140,7 @@ test(`6. per-card cap: P2 posts 10 rows for cap-test -> GET returns exactly 8 ${
   const g = await api('GET', `/api/games/${gameId}/learn?v=${VER}`, undefined, hostToken);
   assert.equal(g.status, 200);
   const capItems = mine(g.json.items).filter(it => it.c === cid('cap-test'));
-  assert.equal(capItems.length, 8);
+  assert.equal(capItems.length, 6);
 });
 
 test(`7. unknown version cap — skipped (requires Redis flush) ${runId}`, async () => {

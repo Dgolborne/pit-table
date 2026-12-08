@@ -54,9 +54,9 @@ async def body(pw, checks, details):
     r1 = await look()
     details["first"] = r1
     await ok(checks, "recognized", r1 is not None)
-    await ok(checks, "cropUsed", r1 and r1["source"] == "owner-crop")
+    # The first answer may come from the stream when that guess is clearly more confident; the crop path is checked after teaching.
     await ok(checks, "quadInFrame", r1 and all(0 <= v <= 1 for pt in r1["quad"] for v in pt))
-    await ok(checks, "embeddingReturned", r1 and r1["fa"] == 512 and r1["ff"] == 512)
+    await ok(checks, "embeddingReturned", r1 and r1["fa"] == 1024 and r1["ff"] == 1024)
     await ok(checks, "rightCard", r1 and r1["name"] == truthName)
 
     # Teach a deliberately different card (sink-below-red)
@@ -71,13 +71,14 @@ async def body(pw, checks, details):
     r2 = await look()
     details["afterTeach"] = r2
     await ok(checks, "learnedApplied", r2 is not None and r2["name"] == "Sink Below" and r2["learned"] is True)
+    await ok(checks, "cropUsed", r2 and r2["source"] == "owner-crop")
     await ok(checks, "sourceTextLearned", r2 and "earlier confirmation" in r2["src"])
 
     # Verify server has the learned example
     serverHasExample = await js(b, """async () => {
         const r = await fetch('/api/games/' + window.__pit.id + '/learn?v=test-e2e', { headers: { Authorization: 'Bearer ' + window.__pit.token } });
         const j = await r.json();
-        return (j.items || []).some(it => it.c === 'sink-below-red' && it.a.length === 512);
+        return (j.items || []).some(it => it.c === 'sink-below-red' && it.a.length === 1024);
     }""")
     await ok(checks, "serverHasExample", serverHasExample)
 
