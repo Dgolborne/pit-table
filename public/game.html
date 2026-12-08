@@ -11,6 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@1.0.2/css/bulma.min.css">
   <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/features.css">
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" defer></script>
 </head>
 <body>
@@ -136,6 +137,10 @@
       <button id="btn-hero" class="button btn-grad is-small"><i data-lucide="crown"></i> Choose hero</button>
       <button id="btn-seatcode" class="button is-small btn-ghost is-hidden" title="Use this code on your other device (phone camera + computer)"><i data-lucide="key-round"></i>&nbsp;<span>Seat code</span></button>
       <button id="btn-usecode" class="button is-small btn-ghost is-hidden" title="Control your seat from this device"><i data-lucide="key-round"></i>&nbsp;Enter seat code</button>
+      <div id="dice-buttons" class="buttons has-addons is-hidden mb-0">
+        <button id="btn-roll-d20" class="button is-small btn-ghost" data-roll="20" title="Roll a d20 (everyone sees the result)"><i data-lucide="dices"></i>&nbsp;d20</button>
+        <button id="btn-roll-d6" class="button is-small btn-ghost" data-roll="6" title="Roll a d6 (everyone sees the result)">d6</button>
+      </div>
       <span id="recog-status" class="pt-chip">Card recognition: off</span>
     </footer>
 

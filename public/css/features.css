@@ -1,0 +1,114 @@
+/* Pit Table — features.css: styles for features added after app.css */
+
+/* ---------- Dice roll ---------- */
+
+.dice-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(3, 6, 12, .78);
+  backdrop-filter: blur(3px);
+}
+
+.dice-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 24px;
+  max-width: min(92vw, 720px);
+  text-align: center;
+}
+
+.dice-title {
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.dice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  justify-content: center;
+  margin: 18px 0;
+}
+
+.dice-player {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 92px;
+  transition: opacity .3s;
+}
+
+.dice-player.is-out {
+  opacity: .4;
+}
+
+.dice-die {
+  width: 84px;
+  height: 84px;
+  clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
+  background: var(--grad);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dice-num {
+  font-size: 2rem;
+  font-weight: 800;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+.dice-die.is-rolling {
+  animation: dice-tumble .28s infinite alternate;
+}
+
+@keyframes dice-tumble {
+  from { transform: rotate(-12deg) scale(.95); }
+  to   { transform: rotate(12deg) scale(1.05); }
+}
+
+.dice-player.is-winner .dice-die {
+  background: linear-gradient(135deg, #f59e0b, #ef4444);
+  transform: scale(1.15);
+  filter: drop-shadow(0 0 14px rgba(245, 158, 11, .8));
+}
+
+.dice-player.is-winner .dice-name {
+  font-weight: 800;
+}
+
+.dice-result {
+  min-height: 1.6em;
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dice-die.is-rolling {
+    animation: none;
+  }
+  .dice-player {
+    transition: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .dice-die {
+    width: 64px;
+    height: 64px;
+  }
+  .dice-num {
+    font-size: 1.5rem;
+  }
+  .dice-row {
+    gap: 10px;
+  }
+}

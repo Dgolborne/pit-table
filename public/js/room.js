@@ -9,6 +9,7 @@ import { clearMat, clearPitchSpot } from './mat.js';
 import { DigitalTable } from './digital/table-ui.js';
 import { TablePanel } from './digital/table-panel.js';
 import { initMirrorZoom } from './digital/card-zoom.js';
+import { maybeShowDiceRoll, noteRollLog } from './dice-ui.js';
 import { detectPhoneCam, setPhoneCam, watchDeviceOrientation, trackMismatchesScreen, isPortraitScreen, focusAt, cameraControls, setFocusDistance, setZoom, showFocusRing } from './phone-cam.js';
 
 /** Phone used as a webcam: only my own camera + camera/mic/mat setup; no card recognition. */
@@ -629,6 +630,8 @@ async function refreshState() {
   renderPlayers();
   updateConnStatus();
   S.turnsUI?.render();
+  if (!phoneCam()) maybeShowDiceRoll({ gameId: S.id, turn: S.turn, seats: S.seats });
+  noteRollLog(S.log, toast);
 }
 
 function renderTopbar() {
@@ -943,6 +946,11 @@ function bindControls() {
     md.title = S.myMode === 'digital' ? 'Switch to camera' : 'Play with digital cards';
     md.onclick = toggleSeatMode;
   }
+  const dice = $('#dice-buttons');
+  if (dice) {
+    dice.classList.toggle('is-hidden', S.you?.role !== 'player');
+    dice.onclick = (e) => { const b = e.target.closest('[data-roll]'); if (b) rollDie(Number(b.dataset.roll)); };
+  }
   const tiles = $('#tiles');
   tiles.addEventListener('click', onTileClick);
   tiles.addEventListener('dblclick', (e) => {
@@ -991,6 +999,16 @@ function bindControls() {
 }
 
 /** Kick a seated player from their seat (they can rejoin via the invite link). */
+/** Roll a d6/d20 on the server; everyone gets the result in the log and as a toast. */
+async function rollDie(sides) {
+  try {
+    const res = await api('POST', `/api/games/${S.id}/action`, { type: 'roll', sides }, S.token);
+    toast(`You rolled a d${sides}: ${res.value}`);
+    if (res.seq) S.mesh?.broadcast({ t: 'seq', seq: res.seq });
+    await refreshState();
+  } catch (e) { toast(e.message); }
+}
+
 async function kickPlayer(pid) {
   const seat = S.seats.find((s) => s.pid === pid);
   if (!seat) return;
