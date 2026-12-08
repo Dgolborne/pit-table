@@ -159,3 +159,7 @@ async def run(test_name, body):
                     pass
             _browsers.clear()
     return finish(test_name, checks, details)
+
+async def connected(page, timeout=60):
+    """Wait until every peer connection of this page is up (status chip shows N/N connected, N >= 1)."""
+    return await until(page, "() => { const m = /^(\\d+)\\/(\\d+) connected/.exec((document.querySelector('#conn-status')?.textContent || '').trim()); return !!m && m[1] === m[2] && Number(m[1]) >= 1; }", timeout)

@@ -1,6 +1,6 @@
 """E2E test for draw/ink tool on camera tiles."""
 import asyncio, sys, time
-from e2e_common import (open_table, ok, js, until, run, TEST_RESULTS)
+from e2e_common import (open_table, ok, js, until, run, connected, TEST_RESULTS)
 
 
 async def body(pw, checks, details):
@@ -13,6 +13,9 @@ async def body(pw, checks, details):
 
     for pg in (a, b, s):
         await until(pg, "() => !!window.__tileLayer && !!document.querySelector('.tile[data-pid] .tl-layer')", 60)
+
+    for pg in (a, b, s):
+        await connected(pg)
 
     async def box(page, pid):
         return await page.evaluate(

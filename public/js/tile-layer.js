@@ -578,10 +578,8 @@ export class TileLayer {
   onDataOpen(peerPid) {
     const seat = this.opts.seatPid();
     if (!seat) return;
-    const list = this.counters.get(seat);
-    if (list && list.length > 0) {
-      this.opts.sendTo(peerPid, { t: 'ctr', tile: seat, list });
-    }
+    // Always send, even an empty list: a peer that reconnects must learn that counters were removed.
+    this.opts.sendTo(peerPid, { t: 'ctr', tile: seat, list: this.counters.get(seat) || [] });
   }
 
   /** Dispatch an incoming data message; returns true if consumed. */
