@@ -254,7 +254,7 @@ export function render(nodeFiles, pyFiles) {
     lines.push("");
   }
 
-  return lines.join("\n") + "\n";
+  return lines.join("\n").replace(/\n+$/, "") + "\n";
 }
 
 // --- CLI entry point ---
