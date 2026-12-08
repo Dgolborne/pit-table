@@ -112,3 +112,105 @@
     gap: 10px;
   }
 }
+
+/* ---------- My life dock ---------- */
+
+.life-dock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-2);
+}
+
+.life-dock-label {
+  font-size: .7rem;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--muted);
+  margin-right: 2px;
+}
+
+.life-dock-btn {
+  min-width: 36px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.life-dock-btn:hover {
+  background: var(--line);
+}
+
+.life-dock-btn.is-big {
+  min-width: 44px;
+  font-size: 1rem;
+}
+
+.life-dock-btn[data-delta^="-"] {
+  color: #fca5a5;
+}
+
+.life-dock-btn:not([data-delta^="-"]) {
+  color: #86efac;
+}
+
+.life-dock-value {
+  min-width: 44px;
+  text-align: center;
+  font-size: 1.5rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.life-dock.is-low .life-dock-value {
+  color: var(--danger);
+}
+
+@media (max-width: 768px), (max-height: 500px) and (orientation: landscape) {
+  .life-dock {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(58px + env(safe-area-inset-bottom));
+    z-index: 40;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .5);
+  }
+
+  .life-dock-label {
+    display: none;
+  }
+
+  .life-dock-btn {
+    height: 38px;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .life-dock {
+    bottom: 8px;
+  }
+}
+
+html.phone-cam .life-dock {
+  display: none;
+}
+
+@media (min-width: 769px) {
+  #tiles.has-focus .tile:not(.is-focus) .tile-life {
+    grid-template-areas: "v v" "m p";
+  }
+
+  #tiles.has-focus .tile:not(.is-focus) .life-minus,
+  #tiles.has-focus .tile:not(.is-focus) .life-plus {
+    display: block;
+    height: 22px;
+    font-size: .9rem;
+  }
+}

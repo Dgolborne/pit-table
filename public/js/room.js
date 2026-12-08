@@ -9,6 +9,7 @@ import { clearMat, clearPitchSpot } from './mat.js';
 import { DigitalTable } from './digital/table-ui.js';
 import { TablePanel } from './digital/table-panel.js';
 import { initMirrorZoom } from './digital/card-zoom.js';
+import { mountLifeDock, setLifeDock, showLifeDock } from './life-dock.js';
 import { maybeShowDiceRoll, noteRollLog } from './dice-ui.js';
 import { detectPhoneCam, setPhoneCam, watchDeviceOrientation, trackMismatchesScreen, isPortraitScreen, focusAt, cameraControls, setFocusDistance, setZoom, showFocusRing } from './phone-cam.js';
 
@@ -314,6 +315,8 @@ async function enterRoom() {
   // ?norecog=1 skips loading the recognizer (low-power devices / load tests)
   // Phones keep the recognizer (pitch tracking + full-res answers for other players) but never show guesses.
   if (!new URLSearchParams(location.search).has('norecog')) setTimeout(() => S.cardUI?.startRecognizer(), 1500);
+  mountLifeDock({ host: $('#life-dock-host'), onDelta: (d) => { if (S.you?.role === 'player') queueLifeDelta(S.you.pid, d); } });
+  await refreshState();
   bindControls();
   if (S.linked) {
     const name = S.seats.find((s) => s.pid === S.you?.pid)?.name || 'that player';
@@ -630,6 +633,9 @@ async function refreshState() {
   renderPlayers();
   updateConnStatus();
   S.turnsUI?.render();
+  const mine = S.seats.find((x) => x.pid === S.you?.pid);
+  showLifeDock(!!mine);
+  if (mine && !S.lifeBatches.has(mine.pid)) setLifeDock(mine.life);
   if (!phoneCam()) maybeShowDiceRoll({ gameId: S.id, turn: S.turn, seats: S.seats });
   noteRollLog(S.log, toast);
 }
@@ -789,6 +795,7 @@ function buildEmptyTile(tile) {
 function updateLifeDisplay(pid, life) {
   const el = document.querySelector(`.tile[data-pid="${pid}"] .life-value`);
   if (el) el.textContent = life;
+  if (pid === S.you?.pid) setLifeDock(life);
 }
 
 function renderLog() {
@@ -1066,19 +1073,22 @@ function onTileClick(e) {
 }
 
 function handleLifeDelta(btn, e) {
-  const tile = btn.closest('.tile');
-  const target = tile.dataset.pid;
   const sign = btn.classList.contains('life-minus') ? -1 : 1;
-  const delta = (e.shiftKey ? 5 : 1) * sign;
-  const cur = parseInt(tile.querySelector('.life-value').textContent, 10);
-  tile.querySelector('.life-value').textContent = cur + delta;
+  queueLifeDelta(btn.closest('.tile').dataset.pid, (e.shiftKey ? 5 : 1) * sign);
+}
 
+/** Change a player's life by delta: shown at once (tile + My life dock), sent to the server in one batch after 350 ms. */
+function queueLifeDelta(target, delta) {
+  const el = document.querySelector(`.tile[data-pid="${target}"] .life-value`);
+  const seatLife = S.seats.find((s) => s.pid === target)?.life ?? 20;
   let batch = S.lifeBatches.get(target);
+  const cur = el ? parseInt(el.textContent, 10) : seatLife + (batch?.acc || 0);
   if (!batch) {
     batch = { acc: 0, timer: null };
     S.lifeBatches.set(target, batch);
   }
   batch.acc += delta;
+  updateLifeDisplay(target, cur + delta);
   clearTimeout(batch.timer);
   batch.timer = setTimeout(() => flushLife(target), 350);
 }
