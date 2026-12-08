@@ -281,6 +281,7 @@ async function enterRoom() {
     submitFeedback: (body) => api('POST', `/api/games/${S.id}/feedback`, body, S.token),
     askShare: (pid) => askShareFrame(pid),
     toast,
+    notesRequest: (method, slug, body) => api(method, `/api/games/${S.id}/notes?card=${encodeURIComponent(slug)}`, body ?? undefined, S.token),
   });
   S.cardUI.bindSearch();
   S.cardUI.bindFeedback();

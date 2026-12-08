@@ -1,9 +1,12 @@
 // public/js/cards-ui.js
 import { cardImg, searchCards, escapeHtml, pitchClass } from './api.js';
+import { CardNotes } from './card-notes.js';
 import { renderPitchSwitch, renderCardText, loadKeywords } from './card-panel.js';
 
 export class CardUI {
-  constructor({ cards, selfPid, sendData, getVideo, isRotated, onHeroPick, submitFeedback, askShare, toast }) {
+  constructor({ cards, selfPid, sendData, getVideo, isRotated, onHeroPick, submitFeedback, askShare, toast, notesRequest }) {
+    const notesEl = document.getElementById('card-notes');
+    this.notes = notesRequest && notesEl ? new CardNotes({ el: notesEl, request: notesRequest, toast }) : null;
     this.cards = cards;
     this.selfPid = selfPid;
     this.sendData = sendData;
@@ -494,6 +497,7 @@ export class CardUI {
     document.getElementById('preview-stats').textContent = stats.join(' · ');
 
     this.renderText(card);
+    if (card.id && card.id !== 'x') this.notes?.show(card);
 
     document.getElementById('preview-source').textContent = source || '';
 
@@ -594,6 +598,14 @@ export class CardUI {
 
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') { input.value = ''; results.innerHTML = ''; }
+    });
+    // "/" jumps to card lookup from anywhere (not while typing in another field).
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+      e.preventDefault();
+      input.focus();
+      input.select();
     });
   }
 
