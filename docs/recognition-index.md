@@ -129,3 +129,15 @@ Players' confirmations and corrections are stored per index version under the ke
 - Next step is fine-tuning the embedding for small, soft crops.
 
 > Commands are the ones recorded for the 2026-12-08 build. Steps 1 and 4 were written down from memory of that run: check the flags against the option parser at the top of `scripts/build-index.mjs` before a rebuild.
+
+## Rectangle fit: measured behaviour (2026-12-08)
+
+Measured with `node scripts/dev/fit-probe.mjs` on synthetic scenes (card 90 x 126 px, 3 px dark border):
+
+- Clicks inside the card (5 % to 95 % of its width) land within 4 px. Clicks outside the card return a wrong box.
+- The size estimate may be off by a factor of 0.8 to 1.1; at 1.2 the box drifts 9 px, beyond that it fails.
+- Contrast is not the limit: a card 8 grey levels brighter than the table is still found exactly.
+- With a bordered card the fit often locks onto the inner edge of the border (box about 10 % too small).
+- A neighbour covering 30 to 40 px of the card moves the box 29 to 35 px (todo test in `tests/detect-fit-hard.test.mjs`).
+
+Tried and rejected: letting the matcher also try a 5 % enlarged crop for fitted boxes (`FIT_INSETS = [0, 0.045, -0.05]`, set with `scripts/dev/set-fit-insets.py`). Replay of the 40 labelled reports with `--cardw`: 18 correct without learning and 21 with learning, identical to the baseline, so it was not shipped.
