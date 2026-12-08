@@ -14,6 +14,7 @@ const V_MAX = 999;
 const LABEL_MAX = 24;
 const TAP_MOVE = 0.012;
 const COMMIT_DEBOUNCE_MS = 60;
+const RESYNC_MS = 8000;
 const ID_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
 /** Generate a random id of the given length using [a-z0-9]. */
@@ -61,6 +62,8 @@ export class TileLayer {
     this._commitTimers = new Map();
     this._onResize = () => { for (const pid of this.layers.keys()) this.renderCounters(pid); };
     window.addEventListener('resize', this._onResize);
+    // Counters are owner-authoritative: repeat my list now and then so a peer that missed a message (reconnect) catches up.
+    this._resync = setInterval(() => this.resync(), RESYNC_MS);
   }
 
   /** Attach overlay to a tile element; removes previous layer if present. */
@@ -572,6 +575,13 @@ export class TileLayer {
         localStorage.setItem(`pit:ctr:${this.opts.gameId}:${m.tile}`, JSON.stringify(cleaned));
       } catch { /* storage unavailable */ }
     }
+  }
+
+  /** Broadcast my seat's counter list again (cheap, a few hundred bytes); no-op for spectators. */
+  resync() {
+    const seat = this.opts.seatPid();
+    if (!seat || !this.layers.has(seat)) return;
+    this.opts.broadcast({ t: 'ctr', tile: seat, list: this.counters.get(seat) || [] });
   }
 
   /** Send our counters to a newly connected peer. */

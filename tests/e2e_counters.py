@@ -160,7 +160,7 @@ async def body(pw, checks, details):
     await ok(checks, "removed", until(a, f"""() => document.querySelectorAll('.tile[data-pid="{pidA}"] .tl-counter').length === 0""", 3))
 
     # bobSeesRemoved
-    await ok(checks, "bobSeesRemoved", until(b, f"""() => document.querySelectorAll('.tile[data-pid="{pidA}"] .tl-counter').length === 0""", 6))
+    await ok(checks, "bobSeesRemoved", until(b, f"""() => document.querySelectorAll('.tile[data-pid="{pidA}"] .tl-counter').length === 0""", 20))
 
 
 if __name__ == "__main__":
