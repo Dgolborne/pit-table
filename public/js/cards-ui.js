@@ -5,6 +5,8 @@ import { CropTransfer } from './crop-xfer.js';
 
 /** Below this confidence a camera guess is shown as "not sure" with one-tap alternatives. */
 const LOW_CONF = 0.33;
+/** How long to wait for the owner's full-resolution crop before guessing from the stream as well (ms). */
+const CROP_FIRST_MS = 1200;
 import { renderPitchSwitch, renderCardText, loadKeywords } from './card-panel.js';
 
 export class CardUI {
@@ -219,6 +221,9 @@ export class CardUI {
   // --- Lookup ---
   async lookup(pid, nx, ny, mode, cx, cy) {
     if (mode === 'pin') this.lastPinXY = { nx, ny };
+    // Only the newest click may change what is shown: answers for earlier clicks arrive late and are dropped.
+    const seq = this.lookupSeq = (this.lookupSeq || 0) + 1;
+    const current = () => seq === this.lookupSeq;
     const key = `${pid}:${Math.round(nx * 25)}:${Math.round(ny * 25)}`;
     const now = Date.now();
     const hit = this.cache.get(key);
@@ -232,28 +237,34 @@ export class CardUI {
       result = await this._recognizeFrame(this.getVideo(this.selfPid), nx, ny, this.sizeOpts(pid));
       if (result) result.source = 'local';
     } else {
-      // Sharper picture: ask the owner's browser for a native-resolution crop around the point and
-      // recognize it here (phones are too slow to run the model themselves). Guess from the stream meanwhile.
-      let shown = null;
-      const local = this._recognizeFrame(this.getVideo(pid), nx, ny, this.sizeOpts(pid)).then((r) => {
-        if (r && !r.error) { r.lowRes = true; if (!shown && r.results?.length) { shown = r; this.show(pid, r, mode, cx, cy); } }
-        return r;
-      });
-      let sharp = null;
-      const crop = await this.crop.request(pid, nx, ny);
-      if (crop) {
+      // Sharper picture: ask the owner's browser for a native-resolution crop around the point and recognize
+      // it here (phones are too slow to run the model themselves). Only when the crop is slow to arrive do we
+      // also guess from the stream, so a click normally costs one recognition, not two.
+      const sharpOf = async (crop) => {
+        if (!crop) return null;
         const r = await this._recognizeImageData(crop.imageData, nx * crop.fw - crop.ox, ny * crop.fh - crop.oy, this.sizeOpts(pid, crop.fw / crop.w));
-        if (r && !r.error && r.results?.length && r.quad) {
-          r.quad = r.quad.map(([qx, qy]) => [(qx * crop.w + crop.ox) / crop.fw, (qy * crop.h + crop.oy) / crop.fh]);
-          r.source = 'owner-crop';
-          sharp = r;
-        }
+        if (!r || r.error || !r.results?.length || !r.quad) return null;
+        r.quad = r.quad.map(([qx, qy]) => [(qx * crop.w + crop.ox) / crop.fw, (qy * crop.h + crop.oy) / crop.fh]);
+        r.source = 'owner-crop';
+        return r;
+      };
+      const cropP = this.crop.request(pid, nx, ny);
+      const early = await Promise.race([cropP, new Promise((res) => setTimeout(() => res(undefined), CROP_FIRST_MS))]);
+      if (early) {
+        result = await sharpOf(early);
       }
-      const low = await local;
-      // The sharper answer wins unless the stream guess is clearly more confident.
-      const lowOk = low && !low.error && low.results?.length;
-      result = sharp && (!lowOk || (sharp.conf ?? 0) >= (low.conf ?? 0) - 0.05) ? sharp : low;
-      if (result && result === shown) { this.noteSize(pid, result); this.cache.set(key, { t: now, r: result }); return; }
+      if (!result) {
+        // No crop yet (slow link, older client, or the crop was unusable): show a stream guess, then upgrade.
+        const low = await this._recognizeFrame(this.getVideo(pid), nx, ny, this.sizeOpts(pid));
+        if (low && !low.error) low.lowRes = true;
+        if (!current()) return;
+        const lowOk = low && !low.error && low.results?.length;
+        if (lowOk) this.show(pid, low, mode, cx, cy);
+        const sharp = early === undefined ? await sharpOf(await cropP) : null;
+        if (!current()) return;
+        result = sharp && (!lowOk || (sharp.conf ?? 0) >= (low.conf ?? 0) - 0.05) ? sharp : low;
+        if (result === low && lowOk) { this.noteSize(pid, result); this.cache.set(key, { t: now, r: result }); return; }
+      }
     }
 
     // Stale guard for hover
@@ -268,6 +279,7 @@ export class CardUI {
       }
     }
 
+    if (!current()) return;
     this.noteSize(pid, result);
     this.cache.set(key, { t: now, r: result });
     this.show(pid, result, mode, cx, cy);
