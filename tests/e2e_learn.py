@@ -90,6 +90,8 @@ async def body(pw, checks, details):
     # Reload b and verify learned card persists
     await b.reload()
     await until(b, "() => window.__pit.cardUI && window.__pit.cardUI.recogReady === true && !!window.__pit.cardUI.indexVer", 240)
+    # The page loads the real version's examples on start; let that finish so it cannot overwrite the test list.
+    await until(b, "() => typeof window.__pit.cardUI.learnedCount === 'number'", 30)
     await js(b, """() => {
         const ui = window.__pit.cardUI;
         ui.indexVer = 'test-e2e';
