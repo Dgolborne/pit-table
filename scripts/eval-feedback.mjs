@@ -51,6 +51,7 @@ function parseArgs(argv) {
       case '--verbose': cfg.verbose = true; break;
       case '--loo-min': cfg.looMin = parseFloat(args[++i]); break;
       case '--loo-scale': cfg.looScale = parseFloat(args[++i]); break;
+      case '--dump': cfg.dump = args[++i]; break; // folder for the warped crops the matcher saw
     }
   }
   return cfg;
@@ -169,7 +170,7 @@ async function runWithCardW(ctx, img, clickNx, clickNy, prior) {
   const W = img.width, H = img.height;
   const res = await recognizeAt(ctx, img, clickNx * W, clickNy * H, { detect: { cardW: prior } });
   const preds = toPreds(res.results, ctx.cards);
-  return { preds, method: res.det.method, cardW: dist2D(res.det.quad[0], res.det.quad[1]) };
+  return { preds, method: res.det.method, cardW: dist2D(res.det.quad[0], res.det.quad[1]), canon: res.canon };
 }
 
 // --- LOO evaluation ---
@@ -270,6 +271,10 @@ async function main() {
         const img = imageCache[c.name];
         const rerun = await runWithCardW(ctx, img, c.meta.click.nx, c.meta.click.ny, prior);
         preds = rerun.preds;
+        if (cfg.dump) {
+          mkdirSync(cfg.dump, { recursive: true });
+          await sharp(Buffer.from(rerun.canon.data), { raw: { width: rerun.canon.width, height: rerun.canon.height, channels: 4 } }).png().toFile(join(cfg.dump, `${c.name}_${rerun.method}.png`));
+        }
         method = rerun.method;
         cardW = rerun.cardW;
         if (preds[0]?.name !== p1.preds[0]?.name) {
