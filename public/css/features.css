@@ -277,3 +277,125 @@ html.phone-cam .life-dock {
   border-radius: 999px;
   background: rgba(0,0,0,.28);
 }
+
+/* ---------- Card text, keywords, related cards ---------- */
+
+.ct-line {
+  margin: 0 0 4px;
+  white-space: normal;
+}
+
+.ct-gap {
+  height: 6px;
+  margin: 0;
+}
+
+.kw-chip {
+  font: inherit;
+  font-weight: 700;
+  color: #c4b5fd;
+  background: rgba(168, 85, 247, .16);
+  border: 1px solid rgba(168, 85, 247, .45);
+  border-radius: 6px;
+  padding: 0 6px;
+  line-height: 1.5;
+  cursor: pointer;
+  margin: 0 1px;
+}
+
+.kw-chip:hover,
+.kw-chip:focus-visible {
+  background: rgba(168, 85, 247, .32);
+  color: #fff;
+}
+
+@media (pointer: coarse) {
+  .kw-chip {
+    padding: 3px 8px;
+  }
+}
+
+.ct-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.ct-label {
+  font-size: .68rem;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--muted);
+  min-width: 62px;
+}
+
+.card-link {
+  font: inherit;
+  font-size: .8rem;
+  color: #93c5fd;
+  background: rgba(59, 130, 246, .12);
+  border: 1px solid rgba(59, 130, 246, .4);
+  border-radius: 999px;
+  padding: 1px 10px;
+  cursor: pointer;
+}
+
+.card-link:hover {
+  background: rgba(59, 130, 246, .28);
+  color: #fff;
+}
+
+@media (pointer: coarse) {
+  .card-link {
+    padding: 5px 12px;
+  }
+}
+
+.kw-pop {
+  z-index: 300;
+  background: var(--panel-2);
+  border: 1px solid var(--accent2);
+  border-radius: 12px;
+  padding: 10px 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .6);
+  color: var(--text);
+  font-size: .85rem;
+}
+
+.kw-pop-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.kw-pop-name {
+  font-size: 1rem;
+}
+
+.kw-pop-close {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.kw-pop-close:hover {
+  color: var(--text);
+}
+
+.kw-pop-text {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.kw-pop-rule {
+  margin: 6px 0 0;
+  font-size: .72rem;
+  color: var(--muted);
+}

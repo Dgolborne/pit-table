@@ -1,0 +1,1066 @@
+{
+  "Ambush": {
+    "text": "While this is in your arsenal, you may defend with it.",
+    "source": "override",
+    "rule": "8.3.28",
+    "count": 8,
+    "examples": [
+      "Echoing Trap",
+      "No Hero Stands Alone",
+      "Overcrowded"
+    ]
+  },
+  "Amp": {
+    "text": "Amp N is a continuous effect: the next arcane damage the player's events deal this turn gets N added.",
+    "source": "override",
+    "rule": "8.5.47",
+    "count": 27,
+    "examples": [
+      "Aether Bindings of the Third Age",
+      "Arc Ramp",
+      "Arcane Twining"
+    ]
+  },
+  "Arcane Barrier": {
+    "text": "Arcane Barrier N: if you would be dealt arcane damage, you may pay N resources to prevent N of that damage.",
+    "source": "override",
+    "rule": "8.3.8",
+    "count": 68,
+    "examples": [
+      "Achilles Accelerator",
+      "Adaptive Dissolver",
+      "Aether Ashwing"
+    ]
+  },
+  "Arcane Shelter": {
+    "text": "Arcane Shelter N: if you would be dealt arcane damage, you may destroy this to prevent N of that damage.",
+    "source": "override",
+    "rule": "8.3.37",
+    "count": 2,
+    "examples": [
+      "Sigil of Conductivity",
+      "Sigil of Sanctuary"
+    ]
+  },
+  "Arsenal": {
+    "text": "A private zone owned by a player from which cards can be played.",
+    "source": "override",
+    "rule": "3.3",
+    "count": 0,
+    "examples": []
+  },
+  "Attack reaction": {
+    "text": "A deck-card that can only be played or activated by the player who controls the attack, during the Reaction Step of combat.",
+    "source": "override",
+    "rule": "8.1.2",
+    "count": 0,
+    "examples": []
+  },
+  "Aura": {
+    "text": "An arena-card subtype that becomes a permanent in the arena when it resolves or otherwise enters the arena.",
+    "source": "override",
+    "rule": "8.2.4",
+    "count": 0,
+    "examples": []
+  },
+  "Awaken": {
+    "text": "Flips a double-faced card so that its back face becomes its active face.",
+    "source": "override",
+    "rule": "8.5.43",
+    "count": 3,
+    "examples": [
+      "Angelic Attendant",
+      "Prism, Advent of Thrones",
+      "Prism, Awakener of Sol"
+    ]
+  },
+  "Banish": {
+    "text": "A discrete effect: to banish an object, the instructed player moves it to its owner's banished zone.",
+    "source": "override",
+    "rule": "8.5.1",
+    "count": 0,
+    "examples": []
+  },
+  "Battleworn": {
+    "text": "When the combat chain closes, if this defended, put a -1 defense counter on it.",
+    "source": "override",
+    "rule": "8.3.2",
+    "count": 92,
+    "examples": [
+      "Adaptive Alpha Mold",
+      "Aether Bindings of the Third Age",
+      "Aether Ironweave"
+    ]
+  },
+  "Beat Chest": {
+    "text": "As an additional cost to play this, you may discard a card with 6 or more power.",
+    "source": "override",
+    "rule": "8.3.33",
+    "count": 18,
+    "examples": [
+      "Assault and Battery",
+      "Bare Destruction",
+      "Bare Swing"
+    ]
+  },
+  "Binds": {
+    "text": "Bind (Binds to CARD): this is bound to the chosen CARD while it is in the arena; it is unbound if that card ceases to exist.",
+    "source": "override",
+    "rule": "8.3.44",
+    "count": 3,
+    "examples": [
+      "Mark of Neverest",
+      "Mark of Pathstone",
+      "Mark of Ushering"
+    ]
+  },
+  "Blade Break": {
+    "text": "When the combat chain closes, if this defended, destroy it.",
+    "source": "override",
+    "rule": "8.3.3",
+    "count": 182,
+    "examples": [
+      "Adaptive Plating",
+      "Amethyst Tiara",
+      "Anticipating Gaze"
+    ]
+  },
+  "Blood Debt": {
+    "text": "While this is in your banished zone, at the beginning of your end phase, you lose 1 life.",
+    "source": "override",
+    "rule": "8.3.11",
+    "count": 242,
+    "examples": [
+      "Abyssal Bite",
+      "Abyssal Force",
+      "Abyssal Rush"
+    ]
+  },
+  "Bond": {
+    "text": "Label keyword written as [ELEMENT] Bond: conditional on an earth, ice, or lightning card having been pitched to play this.",
+    "source": "override",
+    "rule": "8.4.15",
+    "count": 20,
+    "examples": [
+      "Ancient Earth Oak",
+      "Arc Bending",
+      "Bracken Rap"
+    ]
+  },
+  "Boost": {
+    "text": "As an additional cost to play this, you may banish the top card of your deck; if it is a Mechanologist card, this gets go again.",
+    "source": "override",
+    "rule": "8.3.9",
+    "count": 117,
+    "examples": [
+      "Big Bertha",
+      "Blast Rig",
+      "Bootlegger Bust-Up"
+    ]
+  },
+  "Chain link": {
+    "text": "An element of the combat chain that represents the resolution of an attack; it comprises an active attack, an attack-source (if any), and any defending cards.",
+    "source": "override",
+    "rule": "7.0.3",
+    "count": 0,
+    "examples": []
+  },
+  "Channel": {
+    "text": "Label keyword (Channel [SUPERTYPE]): at your end phase, a flow counter is added and the source is destroyed unless you put a matching card from your pitch zone on the bottom of your deck per flow counter.",
+    "source": "override",
+    "rule": "8.4.4",
+    "count": 12,
+    "examples": [
+      "Channel Galcia's Cradle",
+      "Channel Iceloch Glaze",
+      "Channel Lake Frigid"
+    ]
+  },
+  "Charge": {
+    "text": "To charge a card, move it from the player's hand to their hero's soul.",
+    "source": "override",
+    "rule": "8.5.29",
+    "count": 39,
+    "examples": [
+      "Beaming Bravado",
+      "Beckoning Light",
+      "Bolt of Courage"
+    ]
+  },
+  "Clash": {
+    "text": "To clash, the clashing players reveal the top card of their decks; the player who revealed the card with the greatest power wins the clash.",
+    "source": "override",
+    "rule": "8.5.45",
+    "count": 40,
+    "examples": [
+      "Clash of Agility",
+      "Clash of Arms",
+      "Clash of Bravado"
+    ]
+  },
+  "Cloaked": {
+    "text": "Equip this face-down.",
+    "source": "override",
+    "rule": "8.3.36",
+    "count": 19,
+    "examples": [
+      "Aqua Laps",
+      "Aqua Seeing Shell",
+      "Concealed Nerve Gas"
+    ]
+  },
+  "Combat chain": {
+    "text": "A zone that is open during combat and closed otherwise; it comprises chain links while open.",
+    "source": "override",
+    "rule": "7.0.2",
+    "count": 0,
+    "examples": []
+  },
+  "Combo": {
+    "text": "Label keyword on ninja attack action cards: conditional on the named attack(s) having been the last attack this combat chain.",
+    "source": "override",
+    "rule": "8.4.1",
+    "count": 77,
+    "examples": [
+      "Aspect of Tiger: Body",
+      "Aspect of Tiger: Mind",
+      "Aspect of Tiger: Soul"
+    ]
+  },
+  "Contract": {
+    "text": "Label keyword on a static ability (Contract - You are contracted to [CONDITION]. Whenever you complete this contract, [EFFECT]); a contract is a set of actions a player must complete.",
+    "source": "override",
+    "rule": "8.4.7",
+    "count": 52,
+    "examples": [
+      "Already Dead",
+      "Annihilate the Armed",
+      "Break Down the Bloodline"
+    ]
+  },
+  "Crank": {
+    "text": "As this enters the arena, you may remove a steam counter from it. If you do, gain an action point.",
+    "source": "override",
+    "rule": "8.3.29",
+    "count": 34,
+    "examples": [
+      "Assembly Module",
+      "Autosave Script",
+      "Backup Protocol: BLU"
+    ]
+  },
+  "Crush": {
+    "text": "Label keyword (Crush - When this deals 4 or more damage, [EFFECTS]): the trigger is damage dealt, not just a hit.",
+    "source": "override",
+    "rule": "8.4.2",
+    "count": 56,
+    "examples": [
+      "Annexation of All Things Known",
+      "Annexation of Grandeur",
+      "Annexation of the Forge"
+    ]
+  },
+  "Cure": {
+    "text": null,
+    "source": null,
+    "rule": null,
+    "count": 6,
+    "examples": [
+      "Cure-All Elixir",
+      "Dr. Mortimer",
+      "Dr. Mortimer, Blight of the Pits"
+    ]
+  },
+  "Decay": {
+    "text": "At the beginning of your end phase, put a -1 life counter on this.",
+    "source": "override",
+    "rule": "8.3.45",
+    "count": 11,
+    "examples": [
+      "Restless Cleric",
+      "Restless Commander",
+      "Restless Corporal"
+    ]
+  },
+  "Decompose": {
+    "text": "Label keyword on earth cards (Decompose - You may banish 2 Earth cards and an action card from your graveyard. If you do, [EFFECTS]).",
+    "source": "override",
+    "rule": "8.4.14",
+    "count": 16,
+    "examples": [
+      "Blossoming Decay",
+      "Cadaverous Tilling",
+      "Chorus of Rotwood"
+    ]
+  },
+  "Defense reaction": {
+    "text": "A deck-card that can only be played or activated by a player whose hero is being attacked, during the Reaction Step of combat.",
+    "source": "override",
+    "rule": "8.1.3",
+    "count": 0,
+    "examples": []
+  },
+  "Dominate": {
+    "text": "This can't be defended by more than one card from hand.",
+    "source": "override",
+    "rule": "8.3.4",
+    "count": 116,
+    "examples": [
+      "Arknight Ascendancy",
+      "Azalea",
+      "Azalea, Ace in the Hole"
+    ]
+  },
+  "Ephemeral": {
+    "text": "You can't start the game with this in your deck. If this would be put into a graveyard from anywhere, instead remove it from the game.",
+    "source": "override",
+    "rule": "8.3.21",
+    "count": 3,
+    "examples": [
+      "Crouching Tiger",
+      "Fang Strike",
+      "Slither"
+    ]
+  },
+  "Essence": {
+    "text": "Essence of [SUPERTYPES]: you may have cards with those supertypes in your deck as though your hero had those supertypes.",
+    "source": "override",
+    "rule": "8.3.16",
+    "count": 19,
+    "examples": [
+      "Aurora",
+      "Aurora, Shooting Star",
+      "Bravo, Star of the Show"
+    ]
+  },
+  "Evo Upgrade": {
+    "text": "Label keyword on mechanologist cards: [EFFECTS] for each evo you have equipped (or where X is the number of evos equipped).",
+    "source": "override",
+    "rule": "8.4.11",
+    "count": 17,
+    "examples": [
+      "Apocalypse Automaton",
+      "Blast Rig",
+      "Demolition Protocol"
+    ]
+  },
+  "Flow": {
+    "text": "Label keyword written as [ELEMENT] Flow: conditional on having played a card of that element (earth, ice, or lightning) this turn.",
+    "source": "override",
+    "rule": "8.4.16",
+    "count": 8,
+    "examples": [
+      "Crackling",
+      "Harness Lightning",
+      "Photon Rush"
+    ]
+  },
+  "Fragment": {
+    "text": "Whenever a card with 2 or more defense defends this, this gets -2 power.",
+    "source": "override",
+    "rule": "8.3.43",
+    "count": 28,
+    "examples": [
+      "Astral Ambience",
+      "Blink of an Eye",
+      "Clear Conscience"
+    ]
+  },
+  "Freeze": {
+    "text": "A continuous effect: the frozen object cannot be played, and its abilities cannot be activated, for the duration of the effect.",
+    "source": "override",
+    "rule": "8.5.34",
+    "count": 15,
+    "examples": [
+      "Channel Galcia's Cradle",
+      "Channel Iceloch Glaze",
+      "Cold Snap"
+    ]
+  },
+  "Frostbite": {
+    "text": "An elemental aura token whose static ability makes you pay an additional resource to play or activate cards and abilities, and which is destroyed at the beginning of your end phase or when you play a card or activate an ability.",
+    "source": "override",
+    "rule": "8.6.10",
+    "count": 0,
+    "examples": []
+  },
+  "Fusion": {
+    "text": "As an additional cost to play this, you may reveal the specified supertype card(s) from your hand (written as [SUPERTYPES] Fusion).",
+    "source": "override",
+    "rule": "8.3.17",
+    "count": 115,
+    "examples": [
+      "Aether Icevein",
+      "Arcanic Shockwave",
+      "Awakening"
+    ]
+  },
+  "Galvanize": {
+    "text": "Label keyword on mechanologist cards: when this defends, you may destroy an item you control for an additional effect.",
+    "source": "override",
+    "rule": "8.4.12",
+    "count": 28,
+    "examples": [
+      "Adaptive Plating",
+      "Cognition Field",
+      "Golden Skywarden"
+    ]
+  },
+  "Go again": {
+    "text": "Gain 1 action point when this resolves, so you may take another action this turn.",
+    "source": "override",
+    "rule": "8.3.5",
+    "count": 1663,
+    "examples": [
+      "A Bit off the Side",
+      "Abyssal Bite",
+      "Abyssal Force"
+    ]
+  },
+  "Go Fish": {
+    "text": "Label keyword on arrows (Go Fish - When this hits a hero, they choose and reveal a card from their hand; if it is the specified type they discard it and you create a Gold token).",
+    "source": "override",
+    "rule": "8.4.19",
+    "count": 5,
+    "examples": [
+      "Blue Fin Harpoon",
+      "King Kraken Harpoon",
+      "King Shark Harpoon"
+    ]
+  },
+  "Guardwell": {
+    "text": "When the combat chain closes, if this defended, put -1 defense counters on it equal to its defense value.",
+    "source": "override",
+    "rule": "8.3.34",
+    "count": 18,
+    "examples": [
+      "Arcanite Fortress",
+      "Balance of Justice",
+      "Beckoning Haunt"
+    ]
+  },
+  "Heave": {
+    "text": "While this is in your hand, at the beginning of your end phase, you may pay N resources and put this face-up into your arsenal; if you do, create N Seismic Surge tokens.",
+    "source": "override",
+    "rule": "8.3.18",
+    "count": 13,
+    "examples": [
+      "Blinding of the Old Ones",
+      "Disenchantment of the Old Ones",
+      "Overswing"
+    ]
+  },
+  "Heavy": {
+    "text": "Label keyword on weapon cards (Heavy - If this is the only card equipped to your weapon zones, [EFFECTS]).",
+    "source": "override",
+    "rule": "8.4.17",
+    "count": 1,
+    "examples": [
+      "Summit, the Unforgiving"
+    ]
+  },
+  "High Tide": {
+    "text": "Label keyword (High Tide - If there are 2 or more blue cards in your pitch zone, [EFFECTS]).",
+    "source": "override",
+    "rule": "8.4.18",
+    "count": 11,
+    "examples": [
+      "Battalion Barque",
+      "Conqueror of the High Seas",
+      "Gloves of Azure Waves"
+    ]
+  },
+  "Incarnate": {
+    "text": "You can't start the game with this in your deck. If this would die, instead remove it from the game.",
+    "source": "override",
+    "rule": "8.3.46",
+    "count": 1,
+    "examples": [
+      "Corrupted Corpse"
+    ]
+  },
+  "Instant": {
+    "text": "A deck-card that can be played or activated any time the player has priority.",
+    "source": "override",
+    "rule": "8.1.6",
+    "count": 0,
+    "examples": []
+  },
+  "Intellect": {
+    "text": "A property of a hero card that sets how many cards that player draws up to at the end of their turn.",
+    "source": "override",
+    "rule": "2.4",
+    "count": 0,
+    "examples": []
+  },
+  "Intimidate": {
+    "text": "To intimidate a player, they banish a random card from their hand face-down, and at the beginning of the end phase it returns to their hand.",
+    "source": "override",
+    "rule": "8.5.10",
+    "count": 43,
+    "examples": [
+      "Alpha Rampage",
+      "Awakening Bellow",
+      "Babaza"
+    ]
+  },
+  "Legendary": {
+    "text": "You may only have 1 of this in your constructed deck.",
+    "source": "override",
+    "rule": "8.3.6",
+    "count": 93,
+    "examples": [
+      "A Drop in the Ocean",
+      "Amethyst Amulet",
+      "Arknight Shard"
+    ]
+  },
+  "Mark": {
+    "text": "To mark a hero, that hero gains the marked condition; a marked hero stays marked until hit by a source controlled by an opponent or until it ceases to exist.",
+    "source": "override",
+    "rule": "8.5.50",
+    "count": 53,
+    "examples": [
+      "Cut from the Same Cloth",
+      "Den of the Spider",
+      "Exposed"
+    ]
+  },
+  "Marked": {
+    "text": "A special condition a hero may have; a hero is marked when an effect marks them and stays marked until hit by a source controlled by an opponent or until it ceases to exist.",
+    "source": "override",
+    "rule": "9.3",
+    "count": 0,
+    "examples": []
+  },
+  "Material": {
+    "text": "Label keyword (Material - While this is under a permanent, [EFFECTS]): a while-static ability that functions while the object is under a permanent.",
+    "source": "override",
+    "rule": "8.4.5",
+    "count": 8,
+    "examples": [
+      "Ash",
+      "Dust from Stillwater Shrine",
+      "Dust from the Chrome Caverns"
+    ]
+  },
+  "Meld": {
+    "text": "You may pay twice the base cost of this to play both halves of this.",
+    "source": "override",
+    "rule": "8.3.38",
+    "count": 11,
+    "examples": [
+      "Arcane Seeds // Life",
+      "Burn Up // Shock",
+      "Comet Storm // Shock"
+    ]
+  },
+  "Mirage": {
+    "text": "When this is defending a non-Illusionist attack with 6 or more power, destroy this.",
+    "source": "override",
+    "rule": "8.3.25",
+    "count": 10,
+    "examples": [
+      "Flicker Trick",
+      "Lunar Mirage",
+      "Mind Meets Might"
+    ]
+  },
+  "Modular": {
+    "text": "This may be equipped to any of your equipment zones, and it takes on the subtype of the zone it is equipped to.",
+    "source": "override",
+    "rule": "8.3.30",
+    "count": 4,
+    "examples": [
+      "Adaptive Alpha Mold",
+      "Adaptive Cadaver",
+      "Adaptive Dissolver"
+    ]
+  },
+  "Negate": {
+    "text": "To negate a layer, the layer is cleared from the stack and does not resolve.",
+    "source": "override",
+    "rule": "8.5.26",
+    "count": 11,
+    "examples": [
+      "Aetherize",
+      "Construct Nitro Mechanoid",
+      "Fabric of Blossoms"
+    ]
+  },
+  "Opt": {
+    "text": "To opt N, look at the top N cards of your deck, then put any number of them on the top or bottom of your deck in any order.",
+    "source": "override",
+    "rule": "8.5.22",
+    "count": 89,
+    "examples": [
+      "Aether Spindle",
+      "Battle Prep",
+      "Blessing of Focus"
+    ]
+  },
+  "Overpower": {
+    "text": "This can't be defended by more than one action card.",
+    "source": "override",
+    "rule": "8.3.22",
+    "count": 68,
+    "examples": [
+      "Abyssal Force",
+      "Annihilator Engine",
+      "Betsy"
+    ]
+  },
+  "Pairs": {
+    "text": "Pairs [with CARD]: equip this only with a CARD (it can't be equipped unless that card is also equipped).",
+    "source": "override",
+    "rule": "8.3.26",
+    "count": 1,
+    "examples": [
+      "Gavel of Natural Order"
+    ]
+  },
+  "Phantasm": {
+    "text": "Whenever this is defended by a non-Illusionist attack action card with 6 or more power, destroy this.",
+    "source": "override",
+    "rule": "8.3.13",
+    "count": 66,
+    "examples": [
+      "Ash",
+      "Coalescence Mirage",
+      "Dunebreaker Cenipai"
+    ]
+  },
+  "Piercing": {
+    "text": "Piercing N: if this is defended by an equipment, it gets +N power.",
+    "source": "override",
+    "rule": "8.3.23",
+    "count": 20,
+    "examples": [
+      "Cut to Shreds",
+      "Drill Shot",
+      "Graven Call"
+    ]
+  },
+  "Pitch": {
+    "text": "A discrete effect: to pitch a card, put it into its owner's pitch zone and the player gains resources equal to its pitch value.",
+    "source": "override",
+    "rule": "8.5.44",
+    "count": 0,
+    "examples": []
+  },
+  "Protect": {
+    "text": "You may defend any hero attacked by an opponent with this.",
+    "source": "override",
+    "rule": "8.3.31",
+    "count": 4,
+    "examples": [
+      "Bastion of Duty",
+      "Chivalry",
+      "Gesture of Goodwill"
+    ]
+  },
+  "Quell": {
+    "text": "Quell N: if you would be dealt damage, you may pay N resources to prevent N of that damage; if you do, destroy this at the beginning of the end phase.",
+    "source": "override",
+    "rule": "8.3.19",
+    "count": 7,
+    "examples": [
+      "Conduit of Frostburn",
+      "Heat Wave",
+      "mBrio Base Walkers"
+    ]
+  },
+  "Quickstrike": {
+    "text": "Label keyword (Quickstrike - If this has go again, [EFFECTS]).",
+    "source": "override",
+    "rule": "8.4.20",
+    "count": 16,
+    "examples": [
+      "Dashing Flashfoot",
+      "Destructive Fleetfoot",
+      "Electryn Mindmeld"
+    ]
+  },
+  "Reload": {
+    "text": "Optional effect: if the player's arsenal is empty and they choose, move a card from their hand to their arsenal face-down.",
+    "source": "override",
+    "rule": "8.5.23",
+    "count": 16,
+    "examples": [
+      "Bolt'n' Shot",
+      "Nock the Deathwhistle",
+      "Over Flex"
+    ]
+  },
+  "Reprise": {
+    "text": "Label keyword on warrior attack reaction cards (Reprise - If the defending hero has defended with a card from their hand this chain link, [EFFECTS]).",
+    "source": "override",
+    "rule": "8.4.3",
+    "count": 19,
+    "examples": [
+      "Biting Blade",
+      "Glint the Quicksilver",
+      "Ironsong Response"
+    ]
+  },
+  "Retrieve": {
+    "text": "To retrieve a card, the player may pay resources equal to the resource shown to equip the card.",
+    "source": "override",
+    "rule": "8.5.51",
+    "count": 6,
+    "examples": [
+      "Pick Up the Point",
+      "Up Sticks and Run"
+    ]
+  },
+  "Rune Gate": {
+    "text": "If you control Runechants equal to or greater than this card's resource cost, you may play it from your banished zone without paying its resource cost.",
+    "source": "override",
+    "rule": "8.3.27",
+    "count": 20,
+    "examples": [
+      "Deathly Delight",
+      "Deathly Wail",
+      "Deep Recesses of Existence"
+    ]
+  },
+  "Runechant": {
+    "text": "A Runeblade aura token, named 'Runechant', whose triggered-static ability destroys it and deals 1 arcane damage to target opposing hero when you play an attack action card or activate a weapon attack.",
+    "source": "override",
+    "rule": "8.6.3",
+    "count": 0,
+    "examples": []
+  },
+  "Rupture": {
+    "text": "Label keyword on draconic cards (Rupture - If this is played as or at chain link 4 or higher, [EFFECTS]).",
+    "source": "override",
+    "rule": "8.4.6",
+    "count": 6,
+    "examples": [
+      "Breaking Point",
+      "Lava Burst",
+      "Liquefy"
+    ]
+  },
+  "Scrap": {
+    "text": "As an additional cost to play this, you may banish an item or equipment from your graveyard.",
+    "source": "override",
+    "rule": "8.3.32",
+    "count": 21,
+    "examples": [
+      "Crash Site Salvage",
+      "Hydraulic Press",
+      "Junkyard Dogg"
+    ]
+  },
+  "Shadow Resist": {
+    "text": "Generic form 'SUPERTYPE Resist N' (Resist): if you would be dealt damage by a SUPERTYPE hero, you may destroy this to prevent N of that damage; Shadow Resist is the shadow-supertype instance.",
+    "source": "override",
+    "rule": "8.3.47",
+    "count": 5,
+    "examples": [
+      "Dark Arcanite Boots",
+      "Dark Arcanite Gloves",
+      "Dark Arcanite Helm"
+    ]
+  },
+  "Sharpen": {
+    "text": "To sharpen a card, put a +1 power counter on it, then at the beginning of the end phase remove all +1 power counters from it.",
+    "source": "override",
+    "rule": "8.5.58",
+    "count": 27,
+    "examples": [
+      "Beckon Steel",
+      "Brimming Blade",
+      "Cut n' Carve"
+    ]
+  },
+  "Solflare": {
+    "text": "Label keyword (Solflare - When this is charged to your hero's soul, [EFFECTS]).",
+    "source": "override",
+    "rule": "8.4.9",
+    "count": 7,
+    "examples": [
+      "Banneret of Courage",
+      "Banneret of Gallantry",
+      "Banneret of Protection"
+    ]
+  },
+  "Specialization": {
+    "text": "[HERO] Specialization: you may only have this in your deck if your hero is [HERO].",
+    "source": "override",
+    "rule": "8.3.7",
+    "count": 113,
+    "examples": [
+      "Alluring Inducement",
+      "Alpha Instinct",
+      "Alpha Rampage"
+    ]
+  },
+  "Spectra": {
+    "text": "This can be attacked. When this becomes the target of an attack, destroy this.",
+    "source": "override",
+    "rule": "8.3.14",
+    "count": 9,
+    "examples": [
+      "Arc Light Sentinel",
+      "Genesis",
+      "Haze Bending"
+    ]
+  },
+  "Spellvoid": {
+    "text": "Spellvoid N: if you would be dealt arcane damage, you may destroy this to prevent N of that damage.",
+    "source": "override",
+    "rule": "8.3.15",
+    "count": 26,
+    "examples": [
+      "Amethyst Tiara",
+      "Arcanite Fortress",
+      "Boo, Resident Spook"
+    ]
+  },
+  "Starfall": {
+    "text": "Label keyword (Starfall - If an instant has been put into your graveyard this turn, [EFFECTS]).",
+    "source": "override",
+    "rule": "8.4.21",
+    "count": 16,
+    "examples": [
+      "Astral Bridge",
+      "Comet Collision",
+      "Constella Contemplation"
+    ]
+  },
+  "Steal": {
+    "text": "To steal a card, the player gains control of the object.",
+    "source": "override",
+    "rule": "8.5.54",
+    "count": 15,
+    "examples": [
+      "Cheater's Charm",
+      "Cutpurse Rapier",
+      "Gang Robbery"
+    ]
+  },
+  "Stealth": {
+    "text": "An ability that means nothing by itself; effects may refer to objects that have stealth.",
+    "source": "override",
+    "rule": "8.3.24",
+    "count": 117,
+    "examples": [
+      "Art of Desire: Body",
+      "Art of Desire: Mind",
+      "Art of Desire: Soul"
+    ]
+  },
+  "Surge": {
+    "text": "Label keyword (Surge - If this deals N damage, [EFFECTS]).",
+    "source": "override",
+    "rule": "8.4.8",
+    "count": 34,
+    "examples": [
+      "Aether Quickening",
+      "Destructive Aethertide",
+      "Etchings of Arcana"
+    ]
+  },
+  "Suspense": {
+    "text": "This enters the arena with 2 suspense counters, at the start of your turn remove a suspense counter from this, and when this has no suspense counters, destroy it.",
+    "source": "override",
+    "rule": "8.3.42",
+    "count": 23,
+    "examples": [
+      "Act of Glory",
+      "Dramatic Pause",
+      "Edge of Their Seats"
+    ]
+  },
+  "Temper": {
+    "text": "When the combat chain closes, if this defended, put a -1 defense counter on it, then destroy it if it has zero defense.",
+    "source": "override",
+    "rule": "8.3.10",
+    "count": 69,
+    "examples": [
+      "Apex Bonebreaker",
+      "Aurum Aegis",
+      "Barkskin of the Millennium Tree"
+    ]
+  },
+  "The Crowd Boos": {
+    "text": "A discrete effect: the player that is booed is considered to be booed.",
+    "source": "override",
+    "rule": "8.5.57",
+    "count": 26,
+    "examples": [
+      "Big Bully",
+      "Booze!",
+      "Cheater's Charm"
+    ]
+  },
+  "The Crowd Cheers": {
+    "text": "A discrete effect: the player that is cheered is considered to be cheered.",
+    "source": "override",
+    "rule": "8.5.57",
+    "count": 31,
+    "examples": [
+      "Cheers!",
+      "Comeback Kid",
+      "Cries of Encore"
+    ]
+  },
+  "Token": {
+    "text": "A token card is a card with the type token; it exists only in the arena or as a sub-card, and if it leaves the arena and is not a sub-card it is removed from the game.",
+    "source": "override",
+    "rule": "8.1.8",
+    "count": 0,
+    "examples": []
+  },
+  "Tower": {
+    "text": "Label keyword (Tower - If this has 13 or more power, [EFFECTS]).",
+    "source": "override",
+    "rule": "8.4.13",
+    "count": 7,
+    "examples": [
+      "Colossal Bearing",
+      "Cut a Long Story Short",
+      "Cut Off at the Knees"
+    ]
+  },
+  "Transcend": {
+    "text": "To transcend, the transcend source is put into its owner's hand with its back face active.",
+    "source": "override",
+    "rule": "8.5.48",
+    "count": 12,
+    "examples": [
+      "A Drop in the Ocean",
+      "Homage to Ancestors",
+      "Mistcloak Gully"
+    ]
+  },
+  "Transform": {
+    "text": "To transform an object into a permanent, put the object under the permanent.",
+    "source": "override",
+    "rule": "8.5.36",
+    "count": 63,
+    "examples": [
+      "Arcbane Grasp",
+      "Billowing Mirage",
+      "Construct Bank Breaker"
+    ]
+  },
+  "Traverse": {
+    "text": "To traverse a double-faced card, its non-active face becomes its active face.",
+    "source": "override",
+    "rule": "8.5.60",
+    "count": 2,
+    "examples": [
+      "Viserai, Between Worlds",
+      "Viserai, the Forsaken"
+    ]
+  },
+  "Unfreeze": {
+    "text": "To unfreeze an object, all existing freeze effects no longer apply to that object.",
+    "source": "override",
+    "rule": "8.5.37",
+    "count": 1,
+    "examples": [
+      "Thaw"
+    ]
+  },
+  "Unique": {
+    "text": "You can only control 1 permanent with this name or moniker.",
+    "source": "override",
+    "rule": "8.3.48",
+    "count": 1,
+    "examples": [
+      "Blasmophet, the Insatiable Hunger"
+    ]
+  },
+  "Unity": {
+    "text": "Label keyword (Unity - When this defends together with a card from hand, [EFFECTS]).",
+    "source": "override",
+    "rule": "8.4.10",
+    "count": 12,
+    "examples": [
+      "Alluring Inducement",
+      "Anthem of Spring",
+      "Bastion of Unity"
+    ]
+  },
+  "Universal": {
+    "text": "While in any zone, it is the same class as your hero.",
+    "source": "override",
+    "rule": "8.3.35",
+    "count": 3,
+    "examples": [
+      "Wage Gold"
+    ]
+  },
+  "Unlimited": {
+    "text": "You may have any number of this card in your deck.",
+    "source": "override",
+    "rule": "8.3.40",
+    "count": 2,
+    "examples": [
+      "Copper Cog",
+      "Figment of Hope"
+    ]
+  },
+  "Usurp": {
+    "text": "As an additional cost to play this, destroy a Runechant if able; if you do, this gets +2 power.",
+    "source": "override",
+    "rule": "8.3.49",
+    "count": 25,
+    "examples": [
+      "Bloodfrenzy Gloomblade",
+      "Bloodsong Gloomblade",
+      "Cullingsong Gloomblade"
+    ]
+  },
+  "Veil": {
+    "text": null,
+    "source": null,
+    "rule": null,
+    "count": 3,
+    "examples": [
+      "Azalea, Ace of Spades",
+      "Azalea, Lone Vigilante",
+      "Curative Ceremony"
+    ]
+  },
+  "Wager": {
+    "text": "To wager a prize, if the attack has hit at the beginning of the damage step, the controller wins the prize; otherwise the other player wins it.",
+    "source": "override",
+    "rule": "8.5.46",
+    "count": 57,
+    "examples": [
+      "Belly Buster",
+      "Bet Big",
+      "Big Blinder"
+    ]
+  },
+  "Ward": {
+    "text": "Ward N: if you would be dealt damage, destroy this to prevent N of that damage.",
+    "source": "override",
+    "rule": "8.3.20",
+    "count": 81,
+    "examples": [
+      "10,000 Year Reunion",
+      "Auric Shards",
+      "Blessing of Spirits"
+    ]
+  },
+  "Watery Grave": {
+    "text": "When this is put into your graveyard from the arena, turn it face-down.",
+    "source": "override",
+    "rule": "8.3.41",
+    "count": 29,
+    "examples": [
+      "Amethyst Amulet",
+      "Anka, Drag Under",
+      "Barnacle"
+    ]
+  },
+  "_source": {
+    "text": "Flesh and Blood Comprehensive Rules, https://rules.fabtcg.com/txt/latest/en-fab-cr.txt"
+  }
+}

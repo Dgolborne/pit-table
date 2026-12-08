@@ -1,6 +1,6 @@
 // public/js/cards-ui.js
 import { cardImg, searchCards, escapeHtml, pitchClass } from './api.js';
-import { renderPitchSwitch } from './card-panel.js';
+import { renderPitchSwitch, renderCardText, loadKeywords } from './card-panel.js';
 
 export class CardUI {
   constructor({ cards, selfPid, sendData, getVideo, isRotated, onHeroPick, submitFeedback, askShare, toast }) {
@@ -19,6 +19,10 @@ export class CardUI {
     for (const list of this.byName.values()) {
       list.sort((a, b) => (a.pitch || 0) - (b.pitch || 0));
     }
+
+    this.cardsById = new Map(cards.map((c) => [c.id, c]));
+    this.glossary = {};
+    loadKeywords().then((g) => { this.glossary = g; if (this._currentCard) this.renderText(this._currentCard); });
 
     this.worker = null;
     this.recogReady = false;
@@ -489,10 +493,7 @@ export class CardUI {
     if (card.intellect !== undefined) stats.push(`Int ${card.intellect}`);
     document.getElementById('preview-stats').textContent = stats.join(' · ');
 
-    // Text with token replacement
-    let text = card.text || '';
-    text = text.replace(/\{r\}/g, 'Resource').replace(/\{p\}/g, 'Power').replace(/\{d\}/g, 'Defense').replace(/\{i\}/g, 'Intellect').replace(/\{h\}/g, 'Life');
-    document.getElementById('preview-text').textContent = text;
+    this.renderText(card);
 
     document.getElementById('preview-source').textContent = source || '';
 
@@ -549,6 +550,12 @@ export class CardUI {
       };
     }
     this._currentCard = card;
+  }
+
+  /** Card rules text with clickable keywords (rules popover) and links to created / mentioned cards. */
+  renderText(card) {
+    const el = document.getElementById('preview-text');
+    if (el) renderCardText(el, card, { glossary: this.glossary, cardsById: this.cardsById, onCard: (c) => this.preview(c) });
   }
 
   /** Colour button picked. After a camera guess of the same card this is a correction: saved as a labelled report. */

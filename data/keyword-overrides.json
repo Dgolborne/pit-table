@@ -1,0 +1,410 @@
+{
+  "Ambush": {
+    "text": "While this is in your arsenal, you may defend with it.",
+    "rule": "8.3.28"
+  },
+  "Amp": {
+    "text": "Amp N is a continuous effect: the next arcane damage the player's events deal this turn gets N added.",
+    "rule": "8.5.47"
+  },
+  "Arcane Barrier": {
+    "text": "Arcane Barrier N: if you would be dealt arcane damage, you may pay N resources to prevent N of that damage.",
+    "rule": "8.3.8"
+  },
+  "Arcane Shelter": {
+    "text": "Arcane Shelter N: if you would be dealt arcane damage, you may destroy this to prevent N of that damage.",
+    "rule": "8.3.37"
+  },
+  "Arsenal": {
+    "text": "A private zone owned by a player from which cards can be played.",
+    "rule": "3.3"
+  },
+  "Attack reaction": {
+    "text": "A deck-card that can only be played or activated by the player who controls the attack, during the Reaction Step of combat.",
+    "rule": "8.1.2"
+  },
+  "Aura": {
+    "text": "An arena-card subtype that becomes a permanent in the arena when it resolves or otherwise enters the arena.",
+    "rule": "8.2.4"
+  },
+  "Awaken": {
+    "text": "Flips a double-faced card so that its back face becomes its active face.",
+    "rule": "8.5.43"
+  },
+  "Banish": {
+    "text": "A discrete effect: to banish an object, the instructed player moves it to its owner's banished zone.",
+    "rule": "8.5.1"
+  },
+  "Battleworn": {
+    "text": "When the combat chain closes, if this defended, put a -1 defense counter on it.",
+    "rule": "8.3.2"
+  },
+  "Beat Chest": {
+    "text": "As an additional cost to play this, you may discard a card with 6 or more power.",
+    "rule": "8.3.33"
+  },
+  "Binds": {
+    "text": "Bind (Binds to CARD): this is bound to the chosen CARD while it is in the arena; it is unbound if that card ceases to exist.",
+    "rule": "8.3.44"
+  },
+  "Blade Break": {
+    "text": "When the combat chain closes, if this defended, destroy it.",
+    "rule": "8.3.3"
+  },
+  "Blood Debt": {
+    "text": "While this is in your banished zone, at the beginning of your end phase, you lose 1 life.",
+    "rule": "8.3.11"
+  },
+  "Bond": {
+    "text": "Label keyword written as [ELEMENT] Bond: conditional on an earth, ice, or lightning card having been pitched to play this.",
+    "rule": "8.4.15"
+  },
+  "Boost": {
+    "text": "As an additional cost to play this, you may banish the top card of your deck; if it is a Mechanologist card, this gets go again.",
+    "rule": "8.3.9"
+  },
+  "Chain link": {
+    "text": "An element of the combat chain that represents the resolution of an attack; it comprises an active attack, an attack-source (if any), and any defending cards.",
+    "rule": "7.0.3"
+  },
+  "Channel": {
+    "text": "Label keyword (Channel [SUPERTYPE]): at your end phase, a flow counter is added and the source is destroyed unless you put a matching card from your pitch zone on the bottom of your deck per flow counter.",
+    "rule": "8.4.4"
+  },
+  "Charge": {
+    "text": "To charge a card, move it from the player's hand to their hero's soul.",
+    "rule": "8.5.29"
+  },
+  "Clash": {
+    "text": "To clash, the clashing players reveal the top card of their decks; the player who revealed the card with the greatest power wins the clash.",
+    "rule": "8.5.45"
+  },
+  "Cloaked": {
+    "text": "Equip this face-down.",
+    "rule": "8.3.36"
+  },
+  "Combat chain": {
+    "text": "A zone that is open during combat and closed otherwise; it comprises chain links while open.",
+    "rule": "7.0.2"
+  },
+  "Combo": {
+    "text": "Label keyword on ninja attack action cards: conditional on the named attack(s) having been the last attack this combat chain.",
+    "rule": "8.4.1"
+  },
+  "Contract": {
+    "text": "Label keyword on a static ability (Contract - You are contracted to [CONDITION]. Whenever you complete this contract, [EFFECT]); a contract is a set of actions a player must complete.",
+    "rule": "8.4.7"
+  },
+  "Crank": {
+    "text": "As this enters the arena, you may remove a steam counter from it. If you do, gain an action point.",
+    "rule": "8.3.29"
+  },
+  "Crush": {
+    "text": "Label keyword (Crush - When this deals 4 or more damage, [EFFECTS]): the trigger is damage dealt, not just a hit.",
+    "rule": "8.4.2"
+  },
+  "Decay": {
+    "text": "At the beginning of your end phase, put a -1 life counter on this.",
+    "rule": "8.3.45"
+  },
+  "Decompose": {
+    "text": "Label keyword on earth cards (Decompose - You may banish 2 Earth cards and an action card from your graveyard. If you do, [EFFECTS]).",
+    "rule": "8.4.14"
+  },
+  "Defense reaction": {
+    "text": "A deck-card that can only be played or activated by a player whose hero is being attacked, during the Reaction Step of combat.",
+    "rule": "8.1.3"
+  },
+  "Dominate": {
+    "text": "This can't be defended by more than one card from hand.",
+    "rule": "8.3.4"
+  },
+  "Ephemeral": {
+    "text": "You can't start the game with this in your deck. If this would be put into a graveyard from anywhere, instead remove it from the game.",
+    "rule": "8.3.21"
+  },
+  "Essence": {
+    "text": "Essence of [SUPERTYPES]: you may have cards with those supertypes in your deck as though your hero had those supertypes.",
+    "rule": "8.3.16"
+  },
+  "Evo Upgrade": {
+    "text": "Label keyword on mechanologist cards: [EFFECTS] for each evo you have equipped (or where X is the number of evos equipped).",
+    "rule": "8.4.11"
+  },
+  "Flow": {
+    "text": "Label keyword written as [ELEMENT] Flow: conditional on having played a card of that element (earth, ice, or lightning) this turn.",
+    "rule": "8.4.16"
+  },
+  "Fragment": {
+    "text": "Whenever a card with 2 or more defense defends this, this gets -2 power.",
+    "rule": "8.3.43"
+  },
+  "Freeze": {
+    "text": "A continuous effect: the frozen object cannot be played, and its abilities cannot be activated, for the duration of the effect.",
+    "rule": "8.5.34"
+  },
+  "Frostbite": {
+    "text": "An elemental aura token whose static ability makes you pay an additional resource to play or activate cards and abilities, and which is destroyed at the beginning of your end phase or when you play a card or activate an ability.",
+    "rule": "8.6.10"
+  },
+  "Fusion": {
+    "text": "As an additional cost to play this, you may reveal the specified supertype card(s) from your hand (written as [SUPERTYPES] Fusion).",
+    "rule": "8.3.17"
+  },
+  "Galvanize": {
+    "text": "Label keyword on mechanologist cards: when this defends, you may destroy an item you control for an additional effect.",
+    "rule": "8.4.12"
+  },
+  "Go Fish": {
+    "text": "Label keyword on arrows (Go Fish - When this hits a hero, they choose and reveal a card from their hand; if it is the specified type they discard it and you create a Gold token).",
+    "rule": "8.4.19"
+  },
+  "Go again": {
+    "text": "Gain 1 action point when this resolves, so you may take another action this turn.",
+    "rule": "8.3.5"
+  },
+  "Guardwell": {
+    "text": "When the combat chain closes, if this defended, put -1 defense counters on it equal to its defense value.",
+    "rule": "8.3.34"
+  },
+  "Heave": {
+    "text": "While this is in your hand, at the beginning of your end phase, you may pay N resources and put this face-up into your arsenal; if you do, create N Seismic Surge tokens.",
+    "rule": "8.3.18"
+  },
+  "Heavy": {
+    "text": "Label keyword on weapon cards (Heavy - If this is the only card equipped to your weapon zones, [EFFECTS]).",
+    "rule": "8.4.17"
+  },
+  "High Tide": {
+    "text": "Label keyword (High Tide - If there are 2 or more blue cards in your pitch zone, [EFFECTS]).",
+    "rule": "8.4.18"
+  },
+  "Incarnate": {
+    "text": "You can't start the game with this in your deck. If this would die, instead remove it from the game.",
+    "rule": "8.3.46"
+  },
+  "Instant": {
+    "text": "A deck-card that can be played or activated any time the player has priority.",
+    "rule": "8.1.6"
+  },
+  "Intellect": {
+    "text": "A property of a hero card that sets how many cards that player draws up to at the end of their turn.",
+    "rule": "2.4"
+  },
+  "Intimidate": {
+    "text": "To intimidate a player, they banish a random card from their hand face-down, and at the beginning of the end phase it returns to their hand.",
+    "rule": "8.5.10"
+  },
+  "Legendary": {
+    "text": "You may only have 1 of this in your constructed deck.",
+    "rule": "8.3.6"
+  },
+  "Mark": {
+    "text": "To mark a hero, that hero gains the marked condition; a marked hero stays marked until hit by a source controlled by an opponent or until it ceases to exist.",
+    "rule": "8.5.50"
+  },
+  "Marked": {
+    "text": "A special condition a hero may have; a hero is marked when an effect marks them and stays marked until hit by a source controlled by an opponent or until it ceases to exist.",
+    "rule": "9.3"
+  },
+  "Material": {
+    "text": "Label keyword (Material - While this is under a permanent, [EFFECTS]): a while-static ability that functions while the object is under a permanent.",
+    "rule": "8.4.5"
+  },
+  "Meld": {
+    "text": "You may pay twice the base cost of this to play both halves of this.",
+    "rule": "8.3.38"
+  },
+  "Mirage": {
+    "text": "When this is defending a non-Illusionist attack with 6 or more power, destroy this.",
+    "rule": "8.3.25"
+  },
+  "Modular": {
+    "text": "This may be equipped to any of your equipment zones, and it takes on the subtype of the zone it is equipped to.",
+    "rule": "8.3.30"
+  },
+  "Negate": {
+    "text": "To negate a layer, the layer is cleared from the stack and does not resolve.",
+    "rule": "8.5.26"
+  },
+  "Opt": {
+    "text": "To opt N, look at the top N cards of your deck, then put any number of them on the top or bottom of your deck in any order.",
+    "rule": "8.5.22"
+  },
+  "Overpower": {
+    "text": "This can't be defended by more than one action card.",
+    "rule": "8.3.22"
+  },
+  "Pairs": {
+    "text": "Pairs [with CARD]: equip this only with a CARD (it can't be equipped unless that card is also equipped).",
+    "rule": "8.3.26"
+  },
+  "Phantasm": {
+    "text": "Whenever this is defended by a non-Illusionist attack action card with 6 or more power, destroy this.",
+    "rule": "8.3.13"
+  },
+  "Piercing": {
+    "text": "Piercing N: if this is defended by an equipment, it gets +N power.",
+    "rule": "8.3.23"
+  },
+  "Pitch": {
+    "text": "A discrete effect: to pitch a card, put it into its owner's pitch zone and the player gains resources equal to its pitch value.",
+    "rule": "8.5.44"
+  },
+  "Protect": {
+    "text": "You may defend any hero attacked by an opponent with this.",
+    "rule": "8.3.31"
+  },
+  "Quell": {
+    "text": "Quell N: if you would be dealt damage, you may pay N resources to prevent N of that damage; if you do, destroy this at the beginning of the end phase.",
+    "rule": "8.3.19"
+  },
+  "Quickstrike": {
+    "text": "Label keyword (Quickstrike - If this has go again, [EFFECTS]).",
+    "rule": "8.4.20"
+  },
+  "Reload": {
+    "text": "Optional effect: if the player's arsenal is empty and they choose, move a card from their hand to their arsenal face-down.",
+    "rule": "8.5.23"
+  },
+  "Reprise": {
+    "text": "Label keyword on warrior attack reaction cards (Reprise - If the defending hero has defended with a card from their hand this chain link, [EFFECTS]).",
+    "rule": "8.4.3"
+  },
+  "Retrieve": {
+    "text": "To retrieve a card, the player may pay resources equal to the {r} shown to equip the card.",
+    "rule": "8.5.51"
+  },
+  "Rune Gate": {
+    "text": "If you control Runechants equal to or greater than this card's resource cost, you may play it from your banished zone without paying its resource cost.",
+    "rule": "8.3.27"
+  },
+  "Runechant": {
+    "text": "A Runeblade aura token, named 'Runechant', whose triggered-static ability destroys it and deals 1 arcane damage to target opposing hero when you play an attack action card or activate a weapon attack.",
+    "rule": "8.6.3"
+  },
+  "Rupture": {
+    "text": "Label keyword on draconic cards (Rupture - If this is played as or at chain link 4 or higher, [EFFECTS]).",
+    "rule": "8.4.6"
+  },
+  "Scrap": {
+    "text": "As an additional cost to play this, you may banish an item or equipment from your graveyard.",
+    "rule": "8.3.32"
+  },
+  "Shadow Resist": {
+    "text": "Generic form 'SUPERTYPE Resist N' (Resist): if you would be dealt damage by a SUPERTYPE hero, you may destroy this to prevent N of that damage; Shadow Resist is the shadow-supertype instance.",
+    "rule": "8.3.47"
+  },
+  "Sharpen": {
+    "text": "To sharpen a card, put a +1 power counter on it, then at the beginning of the end phase remove all +1 power counters from it.",
+    "rule": "8.5.58"
+  },
+  "Solflare": {
+    "text": "Label keyword (Solflare - When this is charged to your hero's soul, [EFFECTS]).",
+    "rule": "8.4.9"
+  },
+  "Specialization": {
+    "text": "[HERO] Specialization: you may only have this in your deck if your hero is [HERO].",
+    "rule": "8.3.7"
+  },
+  "Spectra": {
+    "text": "This can be attacked. When this becomes the target of an attack, destroy this.",
+    "rule": "8.3.14"
+  },
+  "Spellvoid": {
+    "text": "Spellvoid N: if you would be dealt arcane damage, you may destroy this to prevent N of that damage.",
+    "rule": "8.3.15"
+  },
+  "Starfall": {
+    "text": "Label keyword (Starfall - If an instant has been put into your graveyard this turn, [EFFECTS]).",
+    "rule": "8.4.21"
+  },
+  "Steal": {
+    "text": "To steal a card, the player gains control of the object.",
+    "rule": "8.5.54"
+  },
+  "Stealth": {
+    "text": "An ability that means nothing by itself; effects may refer to objects that have stealth.",
+    "rule": "8.3.24"
+  },
+  "Surge": {
+    "text": "Label keyword (Surge - If this deals N damage, [EFFECTS]).",
+    "rule": "8.4.8"
+  },
+  "Suspense": {
+    "text": "This enters the arena with 2 suspense counters, at the start of your turn remove a suspense counter from this, and when this has no suspense counters, destroy it.",
+    "rule": "8.3.42"
+  },
+  "Temper": {
+    "text": "When the combat chain closes, if this defended, put a -1 defense counter on it, then destroy it if it has zero defense.",
+    "rule": "8.3.10"
+  },
+  "The Crowd Boos": {
+    "text": "A discrete effect: the player that is booed is considered to be booed.",
+    "rule": "8.5.57"
+  },
+  "The Crowd Cheers": {
+    "text": "A discrete effect: the player that is cheered is considered to be cheered.",
+    "rule": "8.5.57"
+  },
+  "Token": {
+    "text": "A token card is a card with the type token; it exists only in the arena or as a sub-card, and if it leaves the arena and is not a sub-card it is removed from the game.",
+    "rule": "8.1.8"
+  },
+  "Tower": {
+    "text": "Label keyword (Tower - If this has 13 or more power, [EFFECTS]).",
+    "rule": "8.4.13"
+  },
+  "Transcend": {
+    "text": "To transcend, the transcend source is put into its owner's hand with its back face active.",
+    "rule": "8.5.48"
+  },
+  "Transform": {
+    "text": "To transform an object into a permanent, put the object under the permanent.",
+    "rule": "8.5.36"
+  },
+  "Traverse": {
+    "text": "To traverse a double-faced card, its non-active face becomes its active face.",
+    "rule": "8.5.60"
+  },
+  "Unfreeze": {
+    "text": "To unfreeze an object, all existing freeze effects no longer apply to that object.",
+    "rule": "8.5.37"
+  },
+  "Unique": {
+    "text": "You can only control 1 permanent with this name or moniker.",
+    "rule": "8.3.48"
+  },
+  "Unity": {
+    "text": "Label keyword (Unity - When this defends together with a card from hand, [EFFECTS]).",
+    "rule": "8.4.10"
+  },
+  "Universal": {
+    "text": "While in any zone, it is the same class as your hero.",
+    "rule": "8.3.35"
+  },
+  "Unlimited": {
+    "text": "You may have any number of this card in your deck.",
+    "rule": "8.3.40"
+  },
+  "Usurp": {
+    "text": "As an additional cost to play this, destroy a Runechant if able; if you do, this gets +2 power.",
+    "rule": "8.3.49"
+  },
+  "Wager": {
+    "text": "To wager a prize, if the attack has hit at the beginning of the damage step, the controller wins the prize; otherwise the other player wins it.",
+    "rule": "8.5.46"
+  },
+  "Ward": {
+    "text": "Ward N: if you would be dealt damage, destroy this to prevent N of that damage.",
+    "rule": "8.3.20"
+  },
+  "Watery Grave": {
+    "text": "When this is put into your graveyard from the arena, turn it face-down.",
+    "rule": "8.3.41"
+  },
+  "_source": {
+    "text": "Flesh and Blood Comprehensive Rules, https://rules.fabtcg.com/txt/latest/en-fab-cr.txt",
+    "rule": null
+  }
+}
