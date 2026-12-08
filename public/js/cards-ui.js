@@ -1,6 +1,9 @@
 // public/js/cards-ui.js
 import { cardImg, searchCards, escapeHtml, pitchClass } from './api.js';
 import { CardNotes } from './card-notes.js';
+
+/** Below this confidence a camera guess is shown as "not sure" with one-tap alternatives. */
+const LOW_CONF = 0.33;
 import { renderPitchSwitch, renderCardText, loadKeywords } from './card-panel.js';
 
 export class CardUI {
@@ -255,7 +258,7 @@ export class CardUI {
       card,
       image,
       conf: result.conf,
-      alts: result.results.slice(1, 4).map(a => this.cards[a.cardIndex]).filter(Boolean),
+      alts: result.results.slice(1, 5).map(a => this.cards[a.cardIndex]).filter(Boolean),
       lowRes: !!result.lowRes,
     };
   }
@@ -306,7 +309,7 @@ export class CardUI {
       hover.style.top = top + 'px';
       hover.classList.add('show');
     } else if (mode === 'pin') {
-      if (res) this.preview(res.card, { image: res.image, source: 'Recognized on camera', alts: res.alts, pin: { pid, result, name: res.card.name } });
+      if (res) this.preview(res.card, { image: res.image, source: 'Recognized on camera', alts: res.alts, conf: res.conf, pin: { pid, result, name: res.card.name } });
       if (res) {
         this.lastPin = { pid, result, name: res.card.name };
         if (this.onPinned && this.lastPinXY) this.onPinned(pid, this.lastPinXY.nx, this.lastPinXY.ny, res.card);
@@ -521,24 +524,7 @@ export class CardUI {
       document.querySelector('.variant-nav').style.display = 'none';
     }
 
-    // Alts
-    const altsEl = document.getElementById('preview-alts');
-    if (altsEl) {
-      altsEl.innerHTML = '';
-      for (const alt of (alts || []).slice(0, 3)) {
-        if (!alt) continue;
-        const img = document.createElement('img');
-        img.src = cardImg(alt.img);
-        img.alt = alt.name;
-        img.title = alt.name;
-        img.style.width = '48px';
-        img.style.height = '48px';
-        img.style.objectFit = 'cover';
-        img.style.cursor = 'pointer';
-        img.addEventListener('click', () => this.preview(alt, { source: source }));
-        altsEl.appendChild(img);
-      }
-    }
+    this.renderAlts(card, opts);
 
     // Variant nav handlers (rebind to avoid duplicates)
     const prevBtn = document.getElementById('variant-prev');
@@ -562,6 +548,45 @@ export class CardUI {
   renderText(card) {
     const el = document.getElementById('preview-text');
     if (el) renderCardText(el, card, { glossary: this.glossary, cardsById: this.cardsById, onCard: (c) => this.preview(c) });
+  }
+
+  /** Other candidates under the card. After an unsure camera guess they are large one-tap corrections. */
+  renderAlts(card, opts) {
+    const el = document.getElementById('preview-alts');
+    if (!el) return;
+    el.replaceChildren();
+    const unsure = !!opts.pin && (opts.conf ?? 1) < LOW_CONF;
+    document.getElementById('preview-card')?.classList.toggle('is-unsure', unsure);
+    if (unsure) {
+      const src = document.getElementById('preview-source');
+      if (src) src.textContent = 'Not sure about this one — tap the right card below, or "Wrong card?" to search.';
+    }
+    for (const alt of (opts.alts || []).slice(0, 4)) {
+      if (!alt || alt.name === card.name) continue;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'alt-pick';
+      b.title = alt.name;
+      const img = document.createElement('img');
+      img.src = cardImg(alt.img);
+      img.alt = '';
+      img.loading = 'lazy';
+      const name = document.createElement('span');
+      name.className = 'alt-pick-name';
+      name.textContent = alt.name;
+      b.append(img, name);
+      b.addEventListener('click', () => (opts.pin ? this.pickAlt(alt, opts) : this.preview(alt, { source: opts.source })));
+      el.appendChild(b);
+    }
+  }
+
+  /** An alternative picked after a camera guess: show it and save the correction (it also teaches the recognizer). */
+  async pickAlt(alt, opts) {
+    const pin = opts.pin;
+    this.preview(alt, { source: `Corrected by you (camera said ${pin.name})` });
+    this.lastPin = pin;
+    await this.sendFeedback('down', { correctedTo: { cardIndex: this.cards.indexOf(alt), name: alt.name, id: alt.id ?? null }, altPick: true });
+    this.lastPin = null;
   }
 
   /** Colour button picked. After a camera guess of the same card this is a correction: saved as a labelled report. */

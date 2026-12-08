@@ -484,3 +484,15 @@ html.phone-cam .tl-layer { pointer-events: none !important; }
 #tiles.has-focus .tile:not(.is-focus) .tl-c-val { font-size: .8rem; min-width: 16px; }
 .ctrl.is-on { background: var(--accent2); color: #fff; box-shadow: 0 0 0 2px rgba(168,85,247,.4); }
 @media (prefers-reduced-motion: reduce) { .tl-ping { animation-duration: .01s; } }
+
+/* ---------- Other candidates / unsure guess ---------- */
+#preview-alts { display: grid !important; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.alt-pick { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 3px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); cursor: pointer; min-width: 0; }
+.alt-pick:hover { border-color: var(--accent2); }
+.alt-pick img { width: 100%; aspect-ratio: 63 / 88; object-fit: cover; border-radius: 5px; }
+.alt-pick-name { font-size: .62rem; line-height: 1.15; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#preview-card.is-unsure #preview-img { opacity: .55; outline: 2px dashed var(--warn); outline-offset: -2px; }
+#preview-card.is-unsure #preview-alts { grid-template-columns: repeat(2, 1fr); }
+#preview-card.is-unsure .alt-pick { border-color: var(--warn); }
+#preview-card.is-unsure .alt-pick-name { font-size: .75rem; white-space: normal; text-align: center; }
+#preview-card.is-unsure #preview-source { color: var(--warn); font-weight: 700; }
