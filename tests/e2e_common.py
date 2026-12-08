@@ -39,7 +39,7 @@ async def wait(pred, timeout, poll=0.5):
     raise TimeoutError(f"wait timed out after {timeout}s: {last_err}")
 
 
-async def open_table(pw, names, spectators=(), seat_limit=None, viewport=(1400, 900)):
+async def open_table(pw, names, spectators=(), seat_limit=None, viewport=(1400, 900), extra_args=None):
     """Create a private game, launch browsers for each person, and wait for room ready."""
     from gate_unlock import unlock
 
@@ -69,7 +69,8 @@ async def open_table(pw, names, spectators=(), seat_limit=None, viewport=(1400, 
     browsers_list = []
     for name in list(names) + list(spectators):
         info = people[name]
-        browser = await pw.chromium.launch(headless=True, args=browser_args)
+        # extra_args: {name: [chromium flags]}, e.g. a fake camera file for one player
+        browser = await pw.chromium.launch(headless=True, args=browser_args + list((extra_args or {}).get(name, [])))
         _browsers.append(browser)
         browsers_list.append(browser)
         ctx = await browser.new_context(viewport={"width": viewport[0], "height": viewport[1]})
