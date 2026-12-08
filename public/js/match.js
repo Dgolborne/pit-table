@@ -6,6 +6,12 @@ import { featurize, normalizeLighting } from './featurize.js';
 import { detectCard, warpCard, orientations, detectCardsInRect, insetQuad, orderAndReturn } from './detect.js';
 import { hamming64 } from './embed-core.js';
 
+/** A learned example decides the answer only when this close to the query (0.7 * art cosine + 0.3 * full cosine). */
+export const LEARN_MIN = 0.8;
+/** A learned answer is placed this far above the best index score so it reads as a confident match. */
+const LEARN_LEAD = 0.05;
+const LEARN_MAX_ROWS = 2500;
+
 /**
  * In-memory card index backed by quantized embeddings and hashes.
  */
@@ -60,6 +66,15 @@ export class CardIndex {
       pitch: new Int8Array(pitchBuf),
     });
   }
+
+  /** Replace the learned examples: rows of { cardIndex, art: Float32Array, full: Float32Array } (unit vectors of length dim). */
+  setLearned(rows) { this.learned = rows.filter((r) => this.validLearned(r)).slice(0, LEARN_MAX_ROWS); }
+  /** Add one learned example (newest first). */
+  addLearned(row) { if (!this.validLearned(row)) return; this.learned = [row, ...(this.learned || [])].slice(0, LEARN_MAX_ROWS); }
+  /** Shape check for a learned row. */
+  validLearned(r) { return !!r && Number.isInteger(r.cardIndex) && r.cardIndex >= 0 && r.art instanceof Float32Array && r.full instanceof Float32Array && r.art.length === this.dim && r.full.length === this.dim; }
+  /** First printing image of a card (for results that come from a learned example). */
+  imageOfCard(cardIndex) { if (!this._imgOf) { this._imgOf = new Map(); for (const [img, ci] of this.meta.entries) if (!this._imgOf.has(ci)) this._imgOf.set(ci, img); } return this._imgOf.get(cardIndex) ?? null; }
 
   /**
    * Search the index for the best matches to a feature vector.
@@ -173,7 +188,7 @@ export class CardIndex {
     }
 
     // Return first k
-    return deduped.slice(0, k).map((c) => ({
+    const out = deduped.slice(0, k).map((c) => ({
       row: c.row,
       image: this.meta.entries[c.row][0],
       cardIndex: this.meta.entries[c.row][1],
@@ -182,6 +197,28 @@ export class CardIndex {
       cosFull: c.cosFull,
       ham: c.ham,
     }));
+    return this.applyLearned(out, feat, { wArt, wFull, k, learnMin: opts.learnMin });
+  }
+
+  /** Put the card of the closest learned example first when it is close enough. */
+  applyLearned(out, feat, { wArt, wFull, k, learnMin }) {
+    if (!this.learned || !this.learned.length || learnMin === false) return out;
+    const min = learnMin ?? LEARN_MIN;
+    const D = this.dim;
+    let best = null;
+    for (const r of this.learned) {
+      let da = 0, df = 0;
+      for (let d = 0; d < D; d++) { da += r.art[d] * feat.art[d]; df += r.full[d] * feat.full[d]; }
+      const s = wArt * da + wFull * df;
+      if (s >= min && (!best || s > best.s)) best = { s, r };
+    }
+    if (!best) return out;
+    const ci = best.r.cardIndex;
+    const top = out[0]?.score ?? 0;
+    const prev = out.find((c) => c.cardIndex === ci);
+    const first = { ...(prev || { row: -1, image: this.imageOfCard(ci), cardIndex: ci, cosArt: 0, cosFull: 0, ham: 64 }), score: Math.max(best.s, top + LEARN_LEAD), learned: true, learnedSim: best.s };
+    if (!first.image) return out;
+    return [first, ...out.filter((c) => c.cardIndex !== ci)].slice(0, k);
   }
 }
 
@@ -234,7 +271,7 @@ export async function recognizeAt(ctx, img, px, py, opts = {}) {
       const feat = await featurize(canon, ctx.model);
       const results = ctx.index.search(feat, opts.search);
       if (!best || (results[0]?.score ?? -Infinity) > best.topScore) {
-        best = { results, rotation: rot, pitch: feat.pitch, canon, inset: h.inset, quad, topScore: results[0]?.score ?? -Infinity };
+        best = { results, rotation: rot, pitch: feat.pitch, canon, inset: h.inset, quad, feat, topScore: results[0]?.score ?? -Infinity };
       }
     }
   }
@@ -247,6 +284,7 @@ export async function recognizeAt(ctx, img, px, py, opts = {}) {
     inset: best.inset,
     pitch: best.pitch,
     canon: best.canon,
+    feat: best.feat,
     ms: t1 - t0,
   };
 }

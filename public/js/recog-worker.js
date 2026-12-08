@@ -9,6 +9,13 @@ let initPromise = null;
 
 const post = (msg) => self.postMessage(msg);
 
+/** Unit Float32 vector -> base64 of its int8 quantisation (x127). */
+function vecToB64(v) { const q = new Int8Array(v.length); for (let i = 0; i < v.length; i++) q[i] = Math.max(-127, Math.min(127, Math.round(v[i] * 127))); const u = new Uint8Array(q.buffer); let s = ''; for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
+/** base64 of an int8 vector -> unit Float32 vector, or null when malformed. */
+function b64ToVec(b64, dim) { try { const s = atob(b64); if (s.length !== dim) return null; const out = new Float32Array(dim); let n = 0; for (let i = 0; i < dim; i++) { let c = s.charCodeAt(i); if (c > 127) c -= 256; out[i] = c; n += c * c; } n = Math.sqrt(n); if (!(n > 0)) return null; for (let i = 0; i < dim; i++) out[i] /= n; return out; } catch { return null; } }
+/** Version tag of the loaded index: learned examples are only valid for the index they were made with. */
+function indexVersion(meta) { return `${meta.model || 'm'}-${meta.dim}-${meta.n}`.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').slice(0, 40); }
+
 function errMsg(err) {
   if (err && typeof err === 'number' && cv && cv.exceptionFromPtr) {
     try { return cv.exceptionFromPtr(err).msg; } catch (_) {}
@@ -68,7 +75,7 @@ async function init() {
 
   // d. ready
   ready = true;
-  post({ type: 'ready', n: index.n });
+  post({ type: 'ready', n: index.n, ver: indexVersion(index.meta) });
 }
 
 // Recognize queue: one job at a time, keep at most 2 waiting (drop oldest).
@@ -127,13 +134,15 @@ async function handleRecognize(msg) {
     post({
       type: 'result',
       id: msg.id,
-      results: r.results.slice(0, 5).map(({ cardIndex, image, score, cosArt }) => ({ cardIndex, image, score, cosArt })),
+      results: r.results.slice(0, 5).map(({ cardIndex, image, score, cosArt, learned }) => ({ cardIndex, image, score, cosArt, learned: !!learned })),
       pitch: r.pitch,
       quad: r.det.quad.map(([qx, qy]) => [qx / msg.image.width, qy / msg.image.height]),
       method: r.det.method,
       rotation: r.rotation,
       ms: r.ms,
       conf: confidence(r.results),
+      fa: r.feat ? vecToB64(r.feat.art) : null,
+      ff: r.feat ? vecToB64(r.feat.full) : null,
     });
   } catch (err) {
     post({ type: 'result', id: msg.id, error: errMsg(err) });
@@ -153,10 +162,22 @@ self.onmessage = async (e) => {
       } else {
         // Re-post current status.
         if (ready) {
-          post({ type: 'ready', n: index.n });
+          post({ type: 'ready', n: index.n, ver: indexVersion(index.meta) });
         } else {
           post({ type: 'progress', stage: 'init', pct: 0, text: 'Initializing' });
         }
+      }
+    } else if (msg.type === 'learned') {
+      // Learned examples from the server (replace) or one new confirmation (append). Ignored until the index is loaded.
+      if (ready && Array.isArray(msg.items)) {
+        const rows = [];
+        for (const it of msg.items.slice(0, 2500)) {
+          const art = it && typeof it.a === 'string' ? b64ToVec(it.a, index.dim) : null;
+          const full = it && typeof it.f === 'string' ? b64ToVec(it.f, index.dim) : null;
+          if (art && full && Number.isInteger(it.ci)) rows.push({ cardIndex: it.ci, art, full });
+        }
+        if (msg.replace) index.setLearned(rows); else for (const r of rows) index.addLearned(r);
+        post({ type: 'learnedOk', n: (index.learned || []).length });
       }
     } else if (msg.type === 'scan') {
       if (!ready) post({ type: 'scanResult', id: msg.id, error: 'not_ready' });
