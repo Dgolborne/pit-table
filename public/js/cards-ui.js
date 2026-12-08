@@ -1,6 +1,7 @@
 // public/js/cards-ui.js
 import { cardImg, searchCards, escapeHtml, pitchClass } from './api.js';
 import { CardNotes } from './card-notes.js';
+import { CropTransfer } from './crop-xfer.js';
 
 /** Below this confidence a camera guess is shown as "not sure" with one-tap alternatives. */
 const LOW_CONF = 0.33;
@@ -9,6 +10,9 @@ import { renderPitchSwitch, renderCardText, loadKeywords } from './card-panel.js
 export class CardUI {
   constructor({ cards, selfPid, sendData, getVideo, isRotated, onHeroPick, submitFeedback, askShare, toast, notesRequest, onPinned }) {
     this.onPinned = onPinned;
+    this.crop = new CropTransfer({ sendData, getOwnVideo: () => this.getVideo(this.selfPid) });
+    /** Card width per camera as a fraction of the frame width, learned from confident outlines (last 9). */
+    this.cardSizes = new Map();
     const notesEl = document.getElementById('card-notes');
     this.notes = notesRequest && notesEl ? new CardNotes({ el: notesEl, request: notesRequest, toast }) : null;
     this.cards = cards;
@@ -85,8 +89,48 @@ export class CardUI {
       const timer = setTimeout(() => { this.pendingJobs.delete(id); resolve(null); }, 15000);
       this.pendingJobs.set(id, { resolve, timer });
       const buf = imageData.data.buffer;
-      this.worker.postMessage({ type: 'recognize', id, image: { data: buf, width: w, height: h }, x: nx * w, y: ny * h, opts }, [buf]);
+      this.worker.postMessage({ type: 'recognize', id, image: { data: buf, width: w, height: h }, x: nx * w, y: ny * h, opts: this._pxOpts(opts, w) }, [buf]);
     });
+  }
+
+  /** Recognize a card at pixel (px, py) of an ImageData (e.g. a crop received from the camera owner). */
+  _recognizeImageData(imageData, px, py, opts) {
+    return new Promise((resolve) => {
+      if (!this.recogReady || !imageData) { resolve(null); return; }
+      const w = imageData.width, h = imageData.height;
+      const id = 'c' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+      const timer = setTimeout(() => { this.pendingJobs.delete(id); resolve(null); }, 15000);
+      this.pendingJobs.set(id, { resolve, timer });
+      const buf = imageData.data.buffer;
+      this.worker.postMessage({ type: 'recognize', id, image: { data: buf, width: w, height: h }, x: px, y: py, opts: this._pxOpts(opts, w) }, [buf]);
+    });
+  }
+
+  /** Turn { cardWNorm } (fraction of the image width) into the detector's pixel option. */
+  _pxOpts(opts, width) {
+    if (!opts || !opts.cardWNorm) return opts;
+    const { cardWNorm, ...rest } = opts;
+    return { ...rest, detect: { ...(rest.detect || {}), cardW: cardWNorm * width } };
+  }
+
+  /** Detector options for a camera: its usual card width, scaled for a crop (scale = frame width / crop width). */
+  sizeOpts(pid, scale = 1) {
+    const list = this.cardSizes.get(pid);
+    if (!list || list.length < 2) return undefined;
+    const sorted = [...list].sort((a, b) => a - b);
+    return { cardWNorm: sorted[Math.floor(sorted.length / 2)] * scale };
+  }
+
+  /** Remember the card width of a confident outline (quad in full-frame normalised coordinates). */
+  noteSize(pid, result) {
+    if (!result || result.error || result.method !== 'quad' || !(result.conf >= LOW_CONF) || !result.quad) return;
+    const [a, b] = result.quad;
+    const w = Math.hypot(b[0] - a[0], (b[1] - a[1]) * 9 / 16);
+    if (!(w > 0.02 && w < 0.4)) return;
+    const list = this.cardSizes.get(pid) || [];
+    list.push(w);
+    if (list.length > 9) list.shift();
+    this.cardSizes.set(pid, list);
   }
 
   /**
@@ -179,30 +223,31 @@ export class CardUI {
 
     let result;
     if (pid === this.selfPid) {
-      result = await this._recognizeFrame(this.getVideo(this.selfPid), nx, ny);
+      result = await this._recognizeFrame(this.getVideo(this.selfPid), nx, ny, this.sizeOpts(pid));
       if (result) result.source = 'local';
     } else {
-      const id = 'q' + Math.random().toString(36).slice(2) + Date.now().toString(36);
-      let reply = null;
-      const p = new Promise((res) => {
-        const t = setTimeout(() => { this.pendingReplies.delete(id); res(null); }, 6000); // owner-side full-res result preferred; fallback after 6s
-        this.pendingReplies.set(id, (r) => { clearTimeout(t); res(r); });
-      });
-      const ok = this.sendData(pid, { t: 'recog-req', id, x: nx, y: ny });
-      if (!ok) this.pendingReplies.delete(id);
-      // Guess from the video we receive right away; swap in the owner's full-res answer when it arrives.
+      // Sharper picture: ask the owner's browser for a native-resolution crop around the point and
+      // recognize it here (phones are too slow to run the model themselves). Guess from the stream meanwhile.
       let shown = null;
-      const local = this._recognizeFrame(this.getVideo(pid), nx, ny).then((r) => {
+      const local = this._recognizeFrame(this.getVideo(pid), nx, ny, this.sizeOpts(pid)).then((r) => {
         if (r && !r.error) { r.lowRes = true; if (!shown && r.results?.length) { shown = r; this.show(pid, r, mode, cx, cy); } }
         return r;
       });
-      if (ok) reply = await p;
-      if (reply && !reply.error && reply.results?.length) {
-        result = reply;
-      } else {
-        result = await local;
-        if (result && result === shown) { this.cache.set(key, { t: now, r: result }); return; }
+      let sharp = null;
+      const crop = await this.crop.request(pid, nx, ny);
+      if (crop) {
+        const r = await this._recognizeImageData(crop.imageData, nx * crop.fw - crop.ox, ny * crop.fh - crop.oy, this.sizeOpts(pid, crop.fw / crop.w));
+        if (r && !r.error && r.results?.length && r.quad) {
+          r.quad = r.quad.map(([qx, qy]) => [(qx * crop.w + crop.ox) / crop.fw, (qy * crop.h + crop.oy) / crop.fh]);
+          r.source = 'owner-crop';
+          sharp = r;
+        }
       }
+      const low = await local;
+      // The sharper answer wins unless the stream guess is clearly more confident.
+      const lowOk = low && !low.error && low.results?.length;
+      result = sharp && (!lowOk || (sharp.conf ?? 0) >= (low.conf ?? 0) - 0.05) ? sharp : low;
+      if (result && result === shown) { this.noteSize(pid, result); this.cache.set(key, { t: now, r: result }); return; }
     }
 
     // Stale guard for hover
@@ -217,12 +262,14 @@ export class CardUI {
       }
     }
 
+    this.noteSize(pid, result);
     this.cache.set(key, { t: now, r: result });
     this.show(pid, result, mode, cx, cy);
   }
 
   async handleData(pid, msg) {
     if (!msg || !msg.t) return;
+    if (this.crop.handleData(pid, msg)) return;
     if (msg.t === 'recog-req') {
       const r = await this._recognizeFrame(this.getVideo(this.selfPid), msg.x, msg.y);
       this.sendData(pid, { t: 'recog-res', id: msg.id, r });
