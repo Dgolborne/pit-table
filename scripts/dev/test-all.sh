@@ -74,10 +74,11 @@ fi
 
 # --- E2E tests ---
 mkdir -p "$OUTDIR"
+e2e_seen=0
 e2e_pass=0
 e2e_fail=0
 
-while IFS= read -r _line; do
+while IFS= read -r _line <&3; do
     case "$_line" in
         ''|\#*) continue ;;
     esac
@@ -94,6 +95,8 @@ while IFS= read -r _line; do
         esac
     fi
 
+    e2e_seen=$(( e2e_seen + 1 ))
+
     # Build env prefix from remaining KEY=VALUE tokens
     _env=""
     for _kv in "$@"; do
@@ -103,7 +106,7 @@ while IFS= read -r _line; do
     _start=$(date +%s)
     # shellcheck disable=SC2086
     env $_env scripts/dev/pw.sh "tests/${_name}.py" \
-        > "${OUTDIR}/${_name}.txt" 2>&1
+        < /dev/null > "${OUTDIR}/${_name}.txt" 2>&1
     _code=$?
     _end=$(date +%s)
     _secs=$(( _end - _start ))
@@ -121,7 +124,7 @@ while IFS= read -r _line; do
     else
         e2e_fail=$(( e2e_fail + 1 ))
     fi
-done <<'E2E_LIST'
+done 3<<'E2E_LIST'
 e2e_learn
 e2e_recog
 e2e_dice
@@ -145,8 +148,8 @@ e2e_terms
 e2e_room MODE=mesh CAMDIR=fakecams-low
 E2E_LIST
 
-printf 'SUMMARY e2e_pass=%s e2e_fail=%s api=%s\n' \
-    "$e2e_pass" "$e2e_fail" "$API_STATUS" >> "$LOG"
+printf 'SUMMARY e2e_pass=%s e2e_fail=%s e2e_run=%s api=%s\n' \
+    "$e2e_pass" "$e2e_fail" "$e2e_seen" "$API_STATUS" >> "$LOG"
 printf 'ALLDONE\n' >> "$LOG"
 
 tail -2 "$LOG"
