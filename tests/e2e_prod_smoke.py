@@ -339,13 +339,13 @@ async def main():
             missing = []
             for sel in selectors:
                 try:
-                    await page.wait_for_selector(sel, timeout=5000)
+                    await page.wait_for_selector(sel, timeout=5000, state="attached")
                 except Exception:
                     missing.append(sel)
 
             # Check .tile .tl-layer (up to 20s)
             try:
-                await page.wait_for_selector(".tile .tl-layer", timeout=20000)
+                await page.wait_for_selector(".tile .tl-layer", timeout=20000, state="attached")
             except Exception:
                 missing.append(".tile .tl-layer")
 
@@ -368,7 +368,7 @@ async def main():
         # --- cleanup (always runs) ---
         try:
             if game_id and host_token:
-                r = await api(page, "DELETE", f"/api/games/{game_id}", token=host_token)
+                r = await api(page, "POST", f"/api/games/{game_id}/delete", {}, token=host_token)
                 c["cleanup"] = r["status"] == 200
                 if not c["cleanup"]:
                     details["cleanup"] = {"status": r["status"]}
