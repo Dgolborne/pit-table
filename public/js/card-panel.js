@@ -1,3 +1,5 @@
+import { appendAnnotated } from './card-terms.js';
+
 const PITCH_COLOURS = [
   { pitch: 1, key: 'red', label: 'Red' },
   { pitch: 2, key: 'yellow', label: 'Yellow' },
@@ -277,7 +279,7 @@ function makeRow(rowName, label, buttons) {
  * @param {Map<string, object>} cardsById card lookup map
  * @param {(card: object) => void} onCard callback when a card link is clicked
  */
-function attachCtHandler(el, glossary, cardsById, onCard) {
+function attachCtHandler(el, glossary, cardsById, onCard, terms) {
   if (el._ctHandler) {
     el.removeEventListener('click', el._ctHandler);
     el._ctHandler = null;
@@ -287,6 +289,12 @@ function attachCtHandler(el, glossary, cardsById, onCard) {
     if (chip && el.contains(chip)) {
       const key = chip.dataset.kw;
       showKeywordPopover(chip, key, glossary[key], glossary._source?.text);
+      return;
+    }
+    const term = e.target.closest('.term-link');
+    if (term && el.contains(term) && terms) {
+      const key = term.dataset.term;
+      showKeywordPopover(term, key, terms.terms[key], terms.source);
       return;
     }
     const link = e.target.closest('.card-link');
@@ -304,11 +312,12 @@ function attachCtHandler(el, glossary, cardsById, onCard) {
  * @param {object} card card data object with text, kw, extras, refs
  * @param {{glossary: object, cardsById: Map<string,object>, onCard: Function}} opts rendering options
  */
-export function renderCardText(el, card, { glossary, cardsById, onCard }) {
+export function renderCardText(el, card, { glossary, cardsById, onCard, terms }) {
   el.replaceChildren();
 
   const lines = parseCardText(card.text || '');
   const chipKeys = new Set();
+  const termsSeen = new Set();
 
   for (const segs of lines) {
     if (!segs.length || (segs.length === 1 && !segs[0].s)) {
@@ -321,7 +330,9 @@ export function renderCardText(el, card, { glossary, cardsById, onCard }) {
     p.className = 'ct-line';
     for (const seg of segs) {
       if (seg.t === 'text') {
-        p.appendChild(document.createTextNode(seg.s));
+        // Rules terms from the Comprehensive Rules glossary become tappable (each term once per card).
+        if (terms && terms.matcher) appendAnnotated(p, seg.s, { matcher: terms.matcher, terms: terms.terms, seen: termsSeen, skipCommon: true });
+        else p.appendChild(document.createTextNode(seg.s));
       } else if (seg.t === 'italic') {
         const em = document.createElement('em');
         em.textContent = seg.s;
@@ -343,7 +354,7 @@ export function renderCardText(el, card, { glossary, cardsById, onCard }) {
 
   appendExtraKeywordRow(el, card.kw, glossary, chipKeys);
   appendRelatedRows(el, card, cardsById);
-  attachCtHandler(el, glossary, cardsById, onCard);
+  attachCtHandler(el, glossary, cardsById, onCard, terms);
 }
 
 /**

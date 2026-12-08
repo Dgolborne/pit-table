@@ -2,12 +2,13 @@
 import { cardImg, searchCards, escapeHtml, pitchClass } from './api.js';
 import { CardNotes } from './card-notes.js';
 import { CropTransfer } from './crop-xfer.js';
+import { loadGlossary, buildMatcher, renderTypeLine } from './card-terms.js';
 
 /** Below this confidence a camera guess is shown as "not sure" with one-tap alternatives. */
 const LOW_CONF = 0.33;
 /** How long to wait for the owner's full-resolution crop before guessing from the stream as well (ms). */
 const CROP_FIRST_MS = 1200;
-import { renderPitchSwitch, renderCardText, loadKeywords } from './card-panel.js';
+import { renderPitchSwitch, renderCardText, loadKeywords, showKeywordPopover } from './card-panel.js';
 
 export class CardUI {
   constructor({ cards, selfPid, sendData, getVideo, isRotated, onHeroPick, submitFeedback, askShare, toast, notesRequest, onPinned, learnRequest }) {
@@ -39,6 +40,12 @@ export class CardUI {
     this.cardsById = new Map(cards.map((c) => [c.id, c]));
     this.indexById = new Map(cards.map((c, i) => [c.id, i]));
     this.glossary = {};
+    /** Rules glossary (Comprehensive Rules): matcher + terms for tappable words in card text and type line. */
+    this.terms = null;
+    loadGlossary().then((g) => {
+      this.terms = { matcher: buildMatcher(g.terms || {}), terms: g.terms || {}, source: g.source || '' };
+      if (this._currentCard) { this.renderText(this._currentCard); this.renderType(this._currentCard); }
+    });
     loadKeywords().then((g) => { this.glossary = g; if (this._currentCard) this.renderText(this._currentCard); });
 
     this.worker = null;
@@ -558,7 +565,7 @@ export class CardUI {
     document.getElementById('preview-name').textContent = card.name;
     const pitchEl = document.getElementById('preview-pitch');
     pitchEl.className = 'pitch-dot ' + pitchClass(card.pitch);
-    document.getElementById('preview-type').textContent = card.typeText || '';
+    this.renderType(card);
 
     // Stats
     const stats = [];
@@ -612,10 +619,25 @@ export class CardUI {
     this._currentCard = card;
   }
 
+  /** Type line ("Shadow Action - Attack") with every rules term tappable. */
+  renderType(card) {
+    const el = document.getElementById('preview-type');
+    if (!el) return;
+    if (!this.terms || !this.terms.matcher) { el.textContent = card.typeText || ''; return; }
+    renderTypeLine(el, card.typeText || '', this.terms);
+    if (!el._termHandler) {
+      el._termHandler = (e) => {
+        const b = e.target.closest('.term-link');
+        if (b && this.terms) showKeywordPopover(b, b.dataset.term, this.terms.terms[b.dataset.term], this.terms.source);
+      };
+      el.addEventListener('click', el._termHandler);
+    }
+  }
+
   /** Card rules text with clickable keywords (rules popover) and links to created / mentioned cards. */
   renderText(card) {
     const el = document.getElementById('preview-text');
-    if (el) renderCardText(el, card, { glossary: this.glossary, cardsById: this.cardsById, onCard: (c) => this.preview(c) });
+    if (el) renderCardText(el, card, { glossary: this.glossary, cardsById: this.cardsById, onCard: (c) => this.preview(c), terms: this.terms });
   }
 
   /** Download the learned examples for this index and hand them to the recognizer. */

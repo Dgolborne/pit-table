@@ -1,0 +1,1274 @@
+{
+ "source": "Flesh and Blood Comprehensive Rules, rules.fabtcg.com",
+ "terms": {
+  "Ability": {
+   "text": "An object property that generates effects that influence the game. Abilities are either activated abilities, resolution abilities or static abilities.",
+   "rule": "1.7",
+   "common": true
+  },
+  "Ability Keyword": {
+   "text": "A keyword that substitutes for the rules text of an ability; often accompanied by reminder text.",
+   "rule": "8.0.4"
+  },
+  "Action": {
+   "text": "A type of object or activated ability that can only be played or activated as layer 1 of the stack by the turn-player when they have priority, and costs an action point to play or activate.",
+   "rule": "8.1.1",
+   "common": true
+  },
+  "Action Phase": {
+   "text": "The second part of a turn, where players are given priority to play cards and activate abilities.",
+   "rule": "4.3"
+  },
+  "Action Point": {
+   "text": "An asset used to pay for the cost of playing an action card or activating an action activated ability. Action points can only be gained by the turn-player.",
+   "rule": "1.13.2"
+  },
+  "Activated Ability": {
+   "text": "An ability that can be activated to put a layer on the stack, which generates effects when it resolves.",
+   "rule": "5.2"
+  },
+  "Activated-Layer": {
+   "text": "A layer object on the stack created by the activation of an activated ability.",
+   "rule": "1.6.2b"
+  },
+  "Active Player": {
+   "text": "The player who currently has priority, allowing them to play cards and activate abilities.",
+   "rule": "1.11"
+  },
+  "Additional Cost": {
+   "text": "ability: A meta-static ability that adds a cost to playing a card. phrase: An effect that adds a cost to playing a card.",
+   "rule": "5.4.4a"
+  },
+  "Aether Ashwing": {
+   "text": "An draconic illusionist dragon ally token.",
+   "rule": "8.6.15"
+  },
+  "Affliction": {
+   "text": "A subtype of object that enters the arena under the control of an opponent.",
+   "rule": "8.2.11"
+  },
+  "Agility": {
+   "text": "A generic aura token.",
+   "rule": "8.6.28"
+  },
+  "Ally": {
+   "text": "A subtype of object that is an independent attacker and/or defender during combat, and resets its life at the end of the turn.",
+   "rule": "8.2.8",
+   "common": true
+  },
+  "Alternative Cost": {
+   "text": "A meta-static ability that replaces the resource cost of playing a card with a different cost.",
+   "rule": "5.4.4b"
+  },
+  "Ambush": {
+   "text": "An ability keyword that allows the player to declare the source as a defending card from arsenal.",
+   "rule": "8.3.28"
+  },
+  "Amp": {
+   "text": "An effect keyword that means to increase arcane damage the next time you would deal it this turn.",
+   "rule": "8.5.47"
+  },
+  "Arcane Barrier": {
+   "text": "An ability keyword that allows the player to prevent arcane damage to their hero by paying resources.",
+   "rule": "8.3.8"
+  },
+  "Arcane Damage": {
+   "text": "A specific type of damage, dealt by effects.",
+   "rule": "8.5.3b"
+  },
+  "Arcane Shelter": {
+   "text": "An ability keyword that that prevents arcane damage to a player's hero by destroying this card.",
+   "rule": "8.3.37"
+  },
+  "Arena": {
+   "text": "The collective term for of the all Arms, Combat Chain, Chest, Head, Hero, Legs, Permanent, and Weapon zones.",
+   "rule": "3.0.5"
+  },
+  "Arms": {
+   "text": "subtype: A subtype of equipment that represents an item of armwear and can be equipped to an arms zone. zone: A public zone owned by a player that contains up to one arms object equipped to that zone.",
+   "rule": "2.10",
+   "common": true
+  },
+  "Arrow": {
+   "text": "A subtype that can only be played from arsenal and only when the player controls a bow.",
+   "rule": "8.2.6"
+  },
+  "Arsenal": {
+   "text": "A private zone owned by a player from which cards can be played from.",
+   "rule": "3.3"
+  },
+  "Ash": {
+   "text": "subtype: A subtype that becomes a permanent in the arena when it resolves or otherwise enters the arena. token: A draconic illusionist ash token.",
+   "rule": "8.2.12"
+  },
+  "Attack": {
+   "text": "ability: A resolution ability on activated-layers that determines the layer as an attack-proxy. effect: A discrete effect that determines the layer as an attack-layer and puts an attack-card or attack-proxy into the queue. event: An event that occurs when an attack resolves as a layer on the stack and the Attack Step begins.",
+   "rule": "8.3.1",
+   "common": true
+  },
+  "Attack Reaction": {
+   "text": "A type of card or activated ability that can only be played or activated by the player that controls the attack during the reaction step of combat.",
+   "rule": "8.1.2"
+  },
+  "Attack Step": {
+   "text": "The step of combat after the Layer Step, where the attack becomes a chain link on the combat chain. Followed by the Defend Step.",
+   "rule": "7.2"
+  },
+  "Attack-Layer": {
+   "text": "A layer with the attack (with) effect, that specifies to attack with a card upon resolution.",
+   "rule": "1.4.4"
+  },
+  "Attack-Proxy": {
+   "text": "An object represents its source as an attack on the stack, in the queue, or on the combat chain.",
+   "rule": "1.4.3"
+  },
+  "Aura": {
+   "text": "A subtype that becomes a permanent in the arena when it resolves or otherwise enters the arena.",
+   "rule": "8.2.4"
+  },
+  "Aura of Suspense": {
+   "text": "A phrase that means an aura with the suspense ability.",
+   "rule": "8.3.42"
+  },
+  "Awaken": {
+   "text": "An effect keyword that means to flip a double-faced card over to its back-face.",
+   "rule": "8.5.43"
+  },
+  "Bait": {
+   "text": "A ranger aura token.",
+   "rule": "8.6.34"
+  },
+  "Banish": {
+   "text": "An effect keyword that means to move a card to the owner's banished zone.",
+   "rule": "8.5.1"
+  },
+  "Banished Zone": {
+   "text": "A public zone where cards that are banished are moved to.",
+   "rule": "3.4"
+  },
+  "Base": {
+   "text": "The original value of a property for an object when it was created, which can be modified by effects that specifically modify base values.",
+   "rule": null,
+   "common": true
+  },
+  "Battleworn": {
+   "text": "An ability keyword on equipment that accumulates -1{d} counters after it is used to defend.",
+   "rule": "8.3.2"
+  },
+  "Beat Chest": {
+   "text": "An ability keyword that gives the card the optional additional cost of discarding a 6{p} card from hand.",
+   "rule": "8.3.33"
+  },
+  "Become": {
+   "text": "An effect that causes the properties of an object to defined by a specification or another object.",
+   "rule": "8.5.25",
+   "common": true
+  },
+  "Bind": {
+   "text": "An ability keyword that causes the card to bind to another card while its in the arena and be cleared that the card it is bound to leaves the arena.",
+   "rule": "8.3.44"
+  },
+  "Blade Break": {
+   "text": "An ability keyword on equipment that destroys it after it is used to defend.",
+   "rule": "8.3.3"
+  },
+  "Blasmophet, the Soul Harvester": {
+   "text": "A shadow demon ally token.",
+   "rule": "8.6.6"
+  },
+  "Block": {
+   "text": "A type of card that cannot be played.",
+   "rule": "8.1.12",
+   "common": true
+  },
+  "Blood Debt": {
+   "text": "An ability keyword on a card that causes the player to lose life at the end of the turn if the card is in the banished zone.",
+   "rule": "8.3.11"
+  },
+  "Bloodrot Pox": {
+   "text": "A generic aura token.",
+   "rule": "8.6.19"
+  },
+  "Bond": {
+   "text": "A label keyword, with a static ability that generates effects that are conditional on having pitched the associated type of card to play or activate the card/ability.",
+   "rule": "8.4.16"
+  },
+  "Boost": {
+   "text": "An ability keyword that gives the card the optional additional cost of banishing the top card of the deck. If the banished card is a Mechanologist card, the played card gains go again.",
+   "rule": "8.3.9"
+  },
+  "Card": {
+   "text": "An entity with properties, represented by an official Flesh and Blood card.",
+   "rule": "1.3",
+   "common": true
+  },
+  "Card-Layer": {
+   "text": "A card as a unresolved layer on the stack.",
+   "rule": "1.6.2a"
+  },
+  "Chain Link": {
+   "text": "A subsection of the combat chain zone that contains cards and tokens relating to a specific attack.",
+   "rule": "7.0.3"
+  },
+  "Chain Link Resolution": {
+   "text": "The resolution of an attack as a chain link during the resolution step of combat.",
+   "rule": "7.6"
+  },
+  "Channel": {
+   "text": "A label keyword, with a triggered ability that destroys its source if the controlling player does put the specified cards at the bottom of their deck at the end of their turn.",
+   "rule": "8.4.4"
+  },
+  "Charge": {
+   "text": "An effect keyword that means to put a card from the player's hand into their hero's soul.",
+   "rule": "8.5.29"
+  },
+  "Chest": {
+   "text": "subtype: A subtype of equipment that represents an item of clothing and can be equipped to a chest zone. zone: A public zone owned by a player that contains up to one chest object equipped to that zone.",
+   "rule": "2.10",
+   "common": true
+  },
+  "Cintari Sellsword": {
+   "text": "A warrior mercenary ally token.",
+   "rule": "8.6.29"
+  },
+  "Clash": {
+   "text": "An effect keyword that means reveal and compare the power of each clashing player's deck.",
+   "rule": "8.5.45"
+  },
+  "Class": {
+   "text": "A category of supertype keywords that represents a hero's profession.",
+   "rule": "2.11.6a",
+   "common": true
+  },
+  "Clear": {
+   "text": "A process that involves moving objects to the graveyard.",
+   "rule": "3.0.12",
+   "common": true
+  },
+  "Cloaked": {
+   "text": "An ability keyword on equipment that causes this card to be equipped face-down instead of face-up.",
+   "rule": "8.3.36"
+  },
+  "Close Step": {
+   "text": "The step of combat after the Resolution Step or when the combat chain is closed by a rule or effect, where no player has priority and the combat chain is closed through a game state process.",
+   "rule": "7.7"
+  },
+  "Color": {
+   "text": "A property of an object which can be either red, yellow, or blue.",
+   "rule": "2.1",
+   "common": true
+  },
+  "Combat": {
+   "text": "The process of resolving an attack through a series of steps on the combat chain.",
+   "rule": "7"
+  },
+  "Combat Chain": {
+   "text": "A shared public zone that is only open during combat and facilitates the resolution of attacks as chain links.",
+   "rule": "3.6"
+  },
+  "Combo": {
+   "text": "A label keyword on ninja attack action cards, with a static ability that generates effects that are conditional on the last attack of the combat chain.",
+   "rule": "8.4.1"
+  },
+  "Companion": {
+   "text": "A type of card that may start the game in play in one of the equipment zones (arms, chest, head, or legs) or weapon zones, depending on the subtype.",
+   "rule": "8.1.14"
+  },
+  "Confidence": {
+   "text": "A generic aura token.",
+   "rule": "8.6.35"
+  },
+  "Construct": {
+   "text": "A subtype that changes the active face of its source and becomes a permanent in the arena when it resolves.",
+   "rule": "8.2.14"
+  },
+  "Continuous Effect": {
+   "text": "An ongoing effect that modifies the abilities, properties, control of objects, and/or the rules of the game.",
+   "rule": "6.2"
+  },
+  "Contract": {
+   "text": "contract: An effect that lays out the actions the player needs to take to complete the contract. label: A label keyword on assassin cards, with a static ability that has a contract effect and a triggered effect that triggers when the contract is completed.",
+   "rule": "8.5.39"
+  },
+  "Control": {
+   "text": "The relationship of an object that describes which player can activate its abilities, or relationship of chain link that describes which player controls the attack of that chain link. See object, card, layer, ability, and effect.",
+   "rule": "1.2.1b",
+   "common": true
+  },
+  "Controller": {
+   "text": "The player that is in control of the object or chain link. See Control.",
+   "rule": null,
+   "common": true
+  },
+  "Copper": {
+   "text": "A generic item token.",
+   "rule": "8.6.4"
+  },
+  "Copy": {
+   "text": "An effect that causes the properties of an object to defined by a specification or another object.",
+   "rule": "8.5.25",
+   "see": "Become"
+  },
+  "Cost": {
+   "text": "concept: The requirement of payment from a player incurred by an ability, card, effect, or rule. property: The number of resources required to play the card or activate the ability.",
+   "rule": "1.14",
+   "common": true
+  },
+  "Counters": {
+   "text": "A physical marker on an object in the arena that modifies the properties of the object and/or interacts with effects.",
+   "rule": "1.15"
+  },
+  "Crank": {
+   "text": "An ability keyword that allows the player remove a steam counter from the card when it enters the area to gain an action point.",
+   "rule": "8.3.29"
+  },
+  "Create": {
+   "text": "A effect keyword that means to bring a token into existence in the arena, or a card into the game.",
+   "rule": "8.5.2",
+   "common": true
+  },
+  "Crush": {
+   "text": "A label keyword on guardian attack action cards, with a triggered ability that has a trigger condition that 4 or more damage is dealt by the attack.",
+   "rule": "8.4.2"
+  },
+  "Cut": {
+   "text": "An effect keyword that means to put some cards from the top of a deck on the bottom.",
+   "rule": "8.5.59"
+  },
+  "Damage": {
+   "text": "An event that reduces a subject's life total by a specified amount. The three types of damage are arcane, physical, and generic.",
+   "rule": "8.5.3b",
+   "common": true
+  },
+  "Damage Step": {
+   "text": "The step of combat after the Reaction Step, where the power of the attack is compared to the sum of defense of the defending cards and the target is dealt physical damage. Followed by the Resolution Step.",
+   "rule": "7.5"
+  },
+  "Deal": {
+   "text": "An effect keyword that means to reduce the life total of the subject by the specified amount using a type of damage. ()",
+   "rule": "8.5.3",
+   "common": true
+  },
+  "Decay": {
+   "text": "An ability keyword that puts a -1{h} counter on the card during the end phase.",
+   "rule": "8.3.45"
+  },
+  "Deck": {
+   "text": "general: A collection of cards a player must have to participate in the game. zone: A private zone owned by a player that starts with cards from the player's starting deck.",
+   "rule": "3.7",
+   "common": true
+  },
+  "Decompose": {
+   "text": "A label keyword on earth cards, with a play-static ability that allows the player to banish cards to gain an additional benefit.",
+   "rule": "8.4.14"
+  },
+  "Defence": {
+   "text": "A property of an object that represents how much it reduces attack damage, as a defending card.",
+   "rule": "7.3.2"
+  },
+  "Defend": {
+   "text": "The act of adding an object to a chain link as a defending card.",
+   "rule": "7.0.5"
+  },
+  "Defend Step": {
+   "text": "The step of combat after the Attack Step, where the defending hero (if any) declares defending cards. Followed by the reaction Step.",
+   "rule": "7.3"
+  },
+  "Defending": {
+   "text": "A card on a chain link that contributes a defense value to the defense sum compared to the power of the attack during the damage step of combat.",
+   "rule": "7.0.5"
+  },
+  "Defense Reaction": {
+   "text": "A type of card or activated ability that can only be played or activated by a player whose hero is being attacked during the reaction step of combat.",
+   "rule": "8.1.3"
+  },
+  "Delayed-Triggered Effect": {
+   "text": "A layer-continuous triggered effect that, once generated, does not require its source to be in the arena in order to trigger.",
+   "rule": "6.6.3"
+  },
+  "Dependent Effect": {
+   "text": "A continuous effect that has an outcome dependent on the application of another effect that precedes it in the staging-system.",
+   "rule": "6.3.2a"
+  },
+  "Destroy": {
+   "text": "An effect keyword that means to move a card to the owner's graveyard.",
+   "rule": "8.5.4",
+   "common": true
+  },
+  "Discard": {
+   "text": "An effect keyword that means to move a card from a player's hand to their graveyard.",
+   "rule": "8.5.5",
+   "common": true
+  },
+  "Discrete Effect": {
+   "text": "A one-off effect that creates an event that modifies the game state.",
+   "rule": "6.1"
+  },
+  "Distribute": {
+   "text": "An effect keyword that means to create and/or allocate counters onto objects.",
+   "rule": "8.5.30"
+  },
+  "Dominate": {
+   "text": "An ability keyword that prohibits the defending hero from defending with more than one card from hand.",
+   "rule": "8.3.4"
+  },
+  "Draw": {
+   "text": "An effect keyword that means to move the top card of the player's deck into their hand.",
+   "rule": "8.5.6",
+   "common": true
+  },
+  "Earth Bond": {
+   "text": "A label keyword, with a static ability that generates effects that are conditional on having pitched the associated type of card to play or activate the card/ability.",
+   "rule": "8.4.16",
+   "see": "Bond"
+  },
+  "Earth Flow": {
+   "text": "A label keyword on elemental attack action cards, with a static ability that generates effects that are conditional on having played a the associated type of card this turn.",
+   "rule": "8.4.16",
+   "see": "Flow"
+  },
+  "Effect": {
+   "text": "A phenomenon generated by an ability that can change the game state by producing events or applying changes to objects or the game itself.",
+   "rule": null,
+   "common": true
+  },
+  "Effect Keyword": {
+   "text": "A keyword that substitutes for the rules text of an effect.",
+   "rule": "8.0.6"
+  },
+  "Embodiment of Earth": {
+   "text": "An elemental aura token.",
+   "rule": "8.6.11"
+  },
+  "Embodiment of Lightning": {
+   "text": "An elemental aura token.",
+   "rule": "8.6.12"
+  },
+  "End Phase": {
+   "text": "The third and final part of a turn where the \"beginning of the end phase\" event occurs, action and resource points are lost, the turn-player can move a card from the hand to their arsenal and draws up to their hero's intellect.",
+   "rule": "4.4"
+  },
+  "Ephemeral": {
+   "text": "An ability keyword that removes its source from the game if it would enter the graveyard.",
+   "rule": "8.3.21"
+  },
+  "Equip": {
+   "text": "An effect keyword that puts an equipment or weapon object into its respective zone, which becomes its equipped zone. ()",
+   "rule": "8.5.41"
+  },
+  "Equipment": {
+   "text": "A type of card that may start the game in play in one of the equipment zones (arms, chest, head, or legs) or weapon zones, depending on the subtype, and can be used to defend against attacks.",
+   "rule": "8.1.4",
+   "common": true
+  },
+  "Essence": {
+   "text": "An ability keyword that allows the player to include additional cards in their deck based on their talent; earth, ice, and/or lightning.",
+   "rule": "8.3.16"
+  },
+  "Event": {
+   "text": "A change in the game state that may involve performing one or more instructions.",
+   "rule": "1.9",
+   "common": true
+  },
+  "Evo Upgrade": {
+   "text": "A label keyword on mechanologist cards, with a static ability that generates effects based on the number of Evos the player has equipped.",
+   "rule": "8.4.11"
+  },
+  "Exposed": {
+   "text": "A head, chest, arms, or legs zone, is exposed if it is empty.",
+   "rule": "3.0.1a"
+  },
+  "Fealty": {
+   "text": "A draconic aura token.",
+   "rule": "8.6.31"
+  },
+  "Figment": {
+   "text": "A subtype that becomes a permanent in the arena when it resolves or otherwise enters the arena.",
+   "rule": "8.2.16"
+  },
+  "Fixed-Prevention effect": {
+   "text": "A prevention effect that applies a fixed prevention amount to each event it modifies and does not carry over any leftover prevention amount.",
+   "rule": "6.4.10i"
+  },
+  "Flavor Text": {
+   "text": "Text contained in the text box of a card that serves as a mechanism of adding depth or background to the card in the context of Flesh and Blood lore.",
+   "rule": "2.12"
+  },
+  "Flow": {
+   "text": "A label keyword on elemental attack action cards, with a static ability that generates effects that are conditional on having played a the associated type of card this turn.",
+   "rule": "8.4.16"
+  },
+  "Fragment": {
+   "text": "An ability keyword on an attack that reduces its {p} by 2 each time a card with 2 or more {d} defends the attack.",
+   "rule": "8.3.43"
+  },
+  "Frailty": {
+   "text": "A generic aura token.",
+   "rule": "8.6.20"
+  },
+  "Freeze": {
+   "text": "An effect keyword that means the object can not be played, its activated abilities can not be activated, and it can be unfrozen.",
+   "rule": "8.5.34"
+  },
+  "Frostbite": {
+   "text": "An elemental aura token.",
+   "rule": "8.6.10"
+  },
+  "Fusion": {
+   "text": "An ability keyword that requires the player to reveal cards with a specified talent to be considered fused; earth, ice, and/or lightning.",
+   "rule": "8.3.17"
+  },
+  "Gain": {
+   "text": "general effect: An effect keyword that universally means that the properties of an object change by gaining a property, gaining part of a property, and/or increasing the value of a numeric property. Gains is synonymous with \"gets\", \"has\", and \"is\"; and is the antonym of \"loses\". life effect: An effect keyword that means to increase the life total of the hero or another living-card.",
+   "rule": "8.5.8",
+   "common": true
+  },
+  "Galvanize": {
+   "text": "A label keyword on mechanologist cards, with a triggered-static ability that generates an effect that triggers wheen defending and allows the player to destroy an item they control for an additional benifit.",
+   "rule": "8.4.12"
+  },
+  "Game": {
+   "text": "A single competition of Flesh and Blood between the players, that results in a win for a player or a draw for two or more players.",
+   "rule": "4.0.1",
+   "common": true
+  },
+  "Generic": {
+   "text": "A placeholder for supertypes, used in the type box, that represents the absence of any supertypes.",
+   "rule": "2.14.1a"
+  },
+  "Generic Damage": {
+   "text": "Untyped damage, dealt by effects.",
+   "rule": "8.5.3b"
+  },
+  "Give": {
+   "text": "An effect keyword that means to voluntarily transfer control from one player to another.",
+   "rule": "8.5.53"
+  },
+  "Go again": {
+   "text": "An ability keyword that gives an action point when the card or ability-layer resolves on the stack or when a chain link resolves and combat moves to the Resolution Step.",
+   "rule": "8.3.5"
+  },
+  "Go Fish": {
+   "text": "An label keyword on arrows, with a static ability that generates an effect which triggers when the attack hits a hero.",
+   "rule": "8.4.18"
+  },
+  "Gold": {
+   "text": "A generic item token.",
+   "rule": "8.6.16"
+  },
+  "Golden Cog": {
+   "text": "A mechanologist cog item token.",
+   "rule": "8.6.32"
+  },
+  "Goldkiss Rum": {
+   "text": "A generic item token.",
+   "rule": "8.6.33"
+  },
+  "Graphene Chelicera": {
+   "text": "An assassin weapon dagger token.",
+   "rule": "8.6.30"
+  },
+  "Graveyard": {
+   "text": "A public zone owned by a player which resolved, destroyed, discarded cards are moved to.",
+   "rule": "3.8"
+  },
+  "Guardwell": {
+   "text": "An ability keyword on equipment that accumulates -1{d} counters equal to its {d} value after it is used to defend.",
+   "rule": "8.3.34"
+  },
+  "Hand": {
+   "text": "A private zone owned and held by a player.",
+   "rule": "3.9",
+   "common": true
+  },
+  "Head": {
+   "text": "subtype: A subtype of equipment that represents an item of headwear and can be equipped to a head zone. zone: A public zone owned by a player that contains up to one head object equipped to that zone.",
+   "rule": "2.10",
+   "common": true
+  },
+  "Heave": {
+   "text": "An ability keyword that allows the player to pay X resources to put the card from their hand into their arsenal at the end of their turn and create X Seismic Surge tokens.",
+   "rule": "8.3.18"
+  },
+  "Heavy": {
+   "text": "A label keyword on weapon cards, with a static ability that generates effects that are conditional having only this weapon equipped in the weapon zones.",
+   "rule": "8.4.17"
+  },
+  "Hero": {
+   "text": "type: A type of a card that can be used as the hero card of a player. zone: A public zone owned by a player that contains up to one card with the type hero.",
+   "rule": "8.1.5",
+   "common": true
+  },
+  "Hidden Activated Ability": {
+   "text": "An activated ability that can be activated when its source object is private",
+   "rule": "5.2.4"
+  },
+  "Hidden Triggered Ability": {
+   "text": "A triggered ability that can be optionally triggered when its source object is private",
+   "rule": "5.4.7b"
+  },
+  "High Tide": {
+   "text": "An label keyword on attack action cards, with a static ability that generates effects if two or more blue cards are in the pitch zone.",
+   "rule": "8.4.18"
+  },
+  "Hit": {
+   "text": "An event that occurs when an attack deals damage to its target during the damage step of combat.",
+   "rule": "7.5.5",
+   "common": true
+  },
+  "Ice Bond": {
+   "text": "A label keyword, with a static ability that generates effects that are conditional on having pitched the associated type of card to play or activate the card/ability.",
+   "rule": "8.4.16",
+   "see": "Bond"
+  },
+  "Ice Flow": {
+   "text": "A label keyword on elemental attack action cards, with a static ability that generates effects that are conditional on having played a the associated type of card this turn.",
+   "rule": "8.4.16",
+   "see": "Flow"
+  },
+  "Identity-Replacement Effect": {
+   "text": "A replacement effect that modifies an object as it enters the arena.",
+   "rule": "6.4.8"
+  },
+  "Ignore": {
+   "text": "An effect keyword that means to consider an event, or part of an event, to have never happened.",
+   "rule": "8.5.33"
+  },
+  "Inactive Player": {
+   "text": "A player who currently does not have priority, and cannot play cards or activate abilities.",
+   "rule": "1.11"
+  },
+  "Incarnate": {
+   "text": "An ability keyword that removes its source from the game if it would die.",
+   "rule": "8.3.46"
+  },
+  "Inertia": {
+   "text": "A generic aura token.",
+   "rule": "8.6.21"
+  },
+  "Inline-Triggered Effect": {
+   "text": "A discrete triggered effect that triggers when it is generated if the trigger condition is met.",
+   "rule": "6.6.2"
+  },
+  "Instant": {
+   "text": "A type of object that can be played or activated as any layer of the stack by the active player.",
+   "rule": "8.1.6",
+   "common": true
+  },
+  "Intellect": {
+   "text": "A property of a hero card that is used for how many cards that player draws up to at the end of the turn phase.",
+   "rule": "2.4"
+  },
+  "Intimidate": {
+   "text": "An effect keyword means to banish a card from a player's hand face down and to return it at the end of the turn.",
+   "rule": "8.5.10"
+  },
+  "Invocation": {
+   "text": "A subtype that changes the active face of its source and becomes a permanent in the arena when it resolves.",
+   "rule": "8.2.13"
+  },
+  "Item": {
+   "text": "A subtype that becomes a permanent in the arena when it resolves or otherwise enters the arena.",
+   "rule": "8.2.5",
+   "common": true
+  },
+  "James White": {
+   "text": "The founder of Legend Story Studios and creator of Flesh and Blood.",
+   "rule": null
+  },
+  "Label Keyword": {
+   "text": "A keyword that groups abilities with common effects.",
+   "rule": "8.0.5"
+  },
+  "Landmark": {
+   "text": "A subtype that becomes a permanent in the arena when it resolves or enters the arena, and replaces any current landmark in the arena.",
+   "rule": "8.2.9"
+  },
+  "Last Known Information": {
+   "text": "The properties of an object that no longer exists, referenced by a rule or effect.",
+   "rule": "1.2.3"
+  },
+  "Layer": {
+   "text": "A card, activated-layer, or triggered-layer on the stack that is waiting to be resolved.",
+   "rule": "1.6",
+   "common": true
+  },
+  "Layer Step": {
+   "text": "The first step of combat, where an attack is unresolved as a layer on the stack. Followed by the Attack Step.",
+   "rule": "7.1"
+  },
+  "Layer-Continuous Effect": {
+   "text": "A continuous effect created by the resolution of a layer on the stack.",
+   "rule": "6.2.2"
+  },
+  "Legend of the Watery Grave": {
+   "text": "A combination of two abilities: Legendary and Watery Grave.",
+   "rule": "8.3.6"
+  },
+  "Legendary": {
+   "text": "An ability keyword that limits a player to only including one of that card in their deck.",
+   "rule": "8.3.6"
+  },
+  "Legs": {
+   "text": "subtype: A subtype of equipment that represents an item of legwear and can be equipped to a legs zone. zone: A public zone owned by a player that contains up to one legs object equipped to that zone.",
+   "rule": "2.10",
+   "common": true
+  },
+  "Life": {
+   "text": "A property of an object that defines its starting life total. Permanents with the life property are living-cards.",
+   "rule": "2.5",
+   "common": true
+  },
+  "Life Loss": {
+   "text": "A reduction of life total that can occur by being dealt damage or from an effect.",
+   "rule": null
+  },
+  "Life Total": {
+   "text": "A value that represents the maximum amount of life loss that can occur for a hero before the player loses the game. Calculated as the base life of a hero plus life gained and minus life lost.",
+   "rule": "2.5.3"
+  },
+  "Lightning Bond": {
+   "text": "A label keyword, with a static ability that generates effects that are conditional on having pitched the associated type of card to play or activate the card/ability.",
+   "rule": "8.4.16",
+   "see": "Bond"
+  },
+  "Lightning Flow": {
+   "text": "label: See Flow. token: An elemental aura token.",
+   "rule": "8.6.38"
+  },
+  "Living-card": {
+   "text": "A permanent with the life property.",
+   "rule": "2.5.1a"
+  },
+  "Look": {
+   "text": "An effect keyword that allows a player to gain the information of the properties of a card, despite it being private.",
+   "rule": "8.5.11",
+   "common": true
+  },
+  "Lose": {
+   "text": "general effect: An effect keyword that universally means that the properties of an object change by losing a property, losing part of a property, and/or decreasing the value of a numeric property. Lose is synonymous with \"gets\"; and is the antonym of \"gains\" and \"has\". life effect: An effect keyword that means to decrease the life total of the hero or another living-card.",
+   "rule": "8.5.13",
+   "common": true
+  },
+  "Macro": {
+   "text": "A type of non-card object that is used as a game-piece for specific formats.",
+   "rule": "1.5"
+  },
+  "Mark": {
+   "text": "An effect keyword that means to make a hero marked.",
+   "rule": "8.5.50"
+  },
+  "Match": {
+   "text": "One or more consecutive games between the same players.",
+   "rule": "4.0.2"
+  },
+  "Material": {
+   "text": "A label keyword, with a while-static ability that is functional when it is under a permanent.",
+   "rule": "8.4.5"
+  },
+  "Meld": {
+   "text": "An ability keyword that allows the player to play both sides of a split-card by paying twice the cost.",
+   "rule": "8.3.38"
+  },
+  "Mentor": {
+   "text": "ability: An obsolete ability keyword that limits the player to include it in their deck only if they have a young hero. type: A type of card that can only be included in a player's deck if they have a young hero.",
+   "rule": "8.3.12"
+  },
+  "Meta-Static Ability": {
+   "text": "A static ability that influences the rules outside of the game.",
+   "rule": "5.4.3"
+  },
+  "Might": {
+   "text": "A generic aura token.",
+   "rule": "8.6.26"
+  },
+  "Mirage": {
+   "text": "An ability keyword that destroys its source if it is defending an attack with 6 or more power.",
+   "rule": "8.3.25"
+  },
+  "Modular": {
+   "text": "An ability keyword that allows the player to equip the card it to any zone, and the card takes on the respective subtype of the zone its equippde to.",
+   "rule": "8.3.30"
+  },
+  "Multi Event": {
+   "text": "An event that represents repeating an instruction two or more times, and splits into individual events for each instruction to occur.",
+   "rule": "1.9.2"
+  },
+  "Name": {
+   "text": "effect: An effect keyword that means the player determines the name of an object to be used by another effect. property: A property of an object. Names are used by the specialization ability and for identifying tokens. Names and pitch values are used to determine uniqueness of a card.",
+   "rule": "8.5.21",
+   "common": true
+  },
+  "Negate": {
+   "text": "An effect keyword that removes a layer from the stack, preventing it from resolving.",
+   "rule": "8.5.26"
+  },
+  "Non-Turn Player": {
+   "text": "A player who is not the turn-player; it is not their turn of the game.",
+   "rule": "4.0.3b"
+  },
+  "Off-Hand": {
+   "text": "A subtype of an equipment object that can be equipped to a weapon zone and can not be equipped with another off-hand equipment.",
+   "rule": "8.2.10"
+  },
+  "Opt": {
+   "text": "An effect keyword that means to look at the top cards of the deck and put each of them at the top or bottom of the deck in any order.",
+   "rule": "8.5.22"
+  },
+  "Overpower": {
+   "text": "An ability keyword that prohibits the defending hero from defending with more than one action card.",
+   "rule": "8.3.22"
+  },
+  "Owner": {
+   "text": "A relationship of a card, token, or permanent, that describes which player brought it into the game. See object, card, and layer.",
+   "rule": "1.2.1a",
+   "common": true
+  },
+  "Pairs (with)": {
+   "text": "An ability keyword that restricts the player from equipping the card unless it the specified card is also equipped.",
+   "rule": "8.3.26"
+  },
+  "Pay": {
+   "text": "act: To perform the actions required by a cost, such as spending assets like action points and resource costs, or resolving one more effects. effect: An effect keyword that means to perform the act of paying to satisfy an asset-cost.",
+   "rule": "1.14",
+   "common": true
+  },
+  "Perched": {
+   "text": "An ability that allows a card to be equipped in addition to a 2H weapon.",
+   "rule": "8.2.15"
+  },
+  "Phantasm": {
+   "text": "An ability keyword on an attack that destroys its source when it is defended by an attack action card with 6 or more power, which may close the combat chain.",
+   "rule": "8.3.13"
+  },
+  "Physical Damage": {
+   "text": "A specific type of damage, dealt by attacks during the damage step of combat.",
+   "rule": "8.5.3b"
+  },
+  "Piercing": {
+   "text": "An ability keyword that increases the power of its source when it's defended by equipment.",
+   "rule": "8.3.23"
+  },
+  "Pitch": {
+   "text": "act: Moving a card from the hand into the pitch zone to generate resource points to pay a cost. effect: An effect keyword that means to move a card from the hand into the pitch zone to generate resource points, without having to pay a cost. property: The number of resource points generated when the card is pitched.",
+   "rule": "1.14.2d"
+  },
+  "Play": {
+   "text": "To add a card to the stack, determine its parameters, and then pay its associated costs.",
+   "rule": "5.1",
+   "common": true
+  },
+  "Play-Static Ability": {
+   "text": "A static ability that functions when its source is played as a card on the stack.",
+   "rule": "5.4.4"
+  },
+  "Player": {
+   "text": "A person playing the game.",
+   "rule": "1.1",
+   "common": true
+  },
+  "Ponder": {
+   "text": "A generic aura token.",
+   "rule": "8.6.17"
+  },
+  "Power": {
+   "text": "A property of an object that represents its strength as an attack.",
+   "rule": "2.9",
+   "common": true
+  },
+  "Prevention Effect": {
+   "text": "A replacement effect that reduces the damage amount of a damage event that is about to occur.",
+   "rule": "6.4.10"
+  },
+  "Priority": {
+   "text": "The ability to play cards and activate abilities, given to one player at a time during the action phase.",
+   "rule": "1.11"
+  },
+  "Property": {
+   "text": "An attribute of an object that defines how that object interacts with rules and effects in the game.",
+   "rule": "2",
+   "common": true
+  },
+  "Property-Static Ability": {
+   "text": "A static ability that defines the value of its source object anywhere in and outside the game.",
+   "rule": "5.4.5"
+  },
+  "Protect": {
+   "text": "An ability keyword that allows the player to declare the card as a defending card for another player.",
+   "rule": "8.3.31"
+  },
+  "Put": {
+   "text": "An effect keyword that means either to move an object into another zone, or to create and/or move counters onto an object.",
+   "rule": "8.5.15",
+   "common": true
+  },
+  "Quell": {
+   "text": "An ability keyword that allows the player to prevent damage to their hero by paying resources, and if they do, the source of the ability is destroyed at the beginning of the end phase.",
+   "rule": "8.3.19"
+  },
+  "Quicken": {
+   "text": "A generic aura token.",
+   "rule": "8.6.1"
+  },
+  "Quickstrike": {
+   "text": "A label keyword on lightning runeblade attack action cards, with a static ability that generates effects that are conditional if the source has go again.",
+   "rule": "8.4.20"
+  },
+  "Quiver": {
+   "text": "A subtype of an equipment object that can be equipped to a weapon zone even with a 2H Bow.",
+   "rule": "8.2.15"
+  },
+  "Reaction Step": {
+   "text": "The step of combat after the Defend Step, where the attacking hero can play attack reactions and instants, and the defending hero (if any) can play defense reaction and instants. Followed by the Damage Step.",
+   "rule": "7.4"
+  },
+  "Reload": {
+   "text": "An effect keyword that means to give the player the option of putting a single card from their hand into their arsenal if it is empty.",
+   "rule": "8.5.23"
+  },
+  "Reminder Text": {
+   "text": "Text contained in the text box of a card that serves as a reminder to the players of the definition of or rules about a card, token, ability, or effect.",
+   "rule": "2.12"
+  },
+  "Remove": {
+   "text": "An effect keyword that means to take a counter off of an object.",
+   "rule": "8.5.13"
+  },
+  "Repeat": {
+   "text": "An effect keyword that means to repeat a previous set of effects until a certain condition or number of repetitions is met.",
+   "rule": "8.5.27"
+  },
+  "Replacement Effect": {
+   "text": "An effect that replaces an event with a modified event, immediately before it occurs.",
+   "rule": "6.4"
+  },
+  "Reprise": {
+   "text": "A label keyword on warrior attack reaction cards, with an ability that is conditional on if the defending hero has defended with a card from their hand.",
+   "rule": "8.4.3"
+  },
+  "Reroll": {
+   "text": "An effect keyword that means to roll a die again and use the new result instead.",
+   "rule": "8.5.28"
+  },
+  "Resist": {
+   "text": "An ability keyword that allows the player to prevent damage from a specific class or talent of hero by destroying this card.",
+   "rule": "8.3.47"
+  },
+  "Resolution Ability": {
+   "text": "An ability that generates effects when the card (as a card layer) resolves on the stack.",
+   "rule": null
+  },
+  "Resolution Step": {
+   "text": "The step of combat after the Damage Step, where the chain link attack is resolved, the controller of the resolved chain link gains an action point if it has \"go again\", and they may play another attack or close the combat chain.",
+   "rule": "7.6"
+  },
+  "Resolve": {
+   "text": "effect: Creating the events of an effect and executing their instructions. layer: A change in game state that involves generating effects from, and then removing, the top layer on the stack.",
+   "rule": "1.8"
+  },
+  "Resource": {
+   "text": "point: An asset possessed by a player; used to pay for resource costs. type: A type of object that cannot be played.",
+   "rule": "1.13.3"
+  },
+  "Retrieve": {
+   "text": "An effect keyword that means the player may pay {r} to equip something.",
+   "rule": "8.5.51"
+  },
+  "Return to the Brood": {
+   "text": "An effect keyword that means for a player's hero to become their base hero.",
+   "rule": "8.5.52"
+  },
+  "Reveal": {
+   "text": "An effect keyword that means to show an object to every player.",
+   "rule": "8.5.17",
+   "common": true
+  },
+  "Roll": {
+   "text": "An effect keyword that means to toss a die to generate a random number.",
+   "rule": "8.5.18"
+  },
+  "Rules Text": {
+   "text": "Text contained in the text box of a card that defines the abilities of that card.",
+   "rule": "2.12"
+  },
+  "Rune Gate": {
+   "text": "An ability keyword that allows the player to play its source from the banished zone without paying its resource cost.",
+   "rule": "8.3.27"
+  },
+  "Runechant": {
+   "text": "A Runeblade aura token.",
+   "rule": "8.6.3"
+  },
+  "Rupture": {
+   "text": "A label keyword on draconic cards, with an ability that is conditional on the card being played as/on chain link 4 or higher of the current combat chain.",
+   "rule": "8.4.6"
+  },
+  "Scrap": {
+   "text": "An ability keyword that gives the card the optional additional cost of banishing an item or equipment from the graveyard.",
+   "rule": "8.3.32"
+  },
+  "Search": {
+   "text": "An effect keyword that means to look through a zone and select a card that matches specification.",
+   "rule": "8.5.19",
+   "common": true
+  },
+  "Seismic Surge": {
+   "text": "A guardian aura token.",
+   "rule": "8.6.2"
+  },
+  "Self-Replacement Effect": {
+   "text": "A replacement effect that modifies an effect or event of a preceding effect or leading connected ability.",
+   "rule": "6.4.7"
+  },
+  "Sharpen": {
+   "text": "An effect keyword means to put a +1{p} counter on a card and to all +1{p} counters from it at the end of the turn.",
+   "rule": "8.5.58"
+  },
+  "Shielding-Prevention Effect": {
+   "text": "A prevention effect that applies as much of its remaining prevention amount it can to each event it modifies and carries over any leftover prevention amount. See",
+   "rule": "6.4.10j"
+  },
+  "Shuffle": {
+   "text": "An effect keyword that means to randomize the order of a collection of cards, typically the deck.",
+   "rule": "8.5.20",
+   "common": true
+  },
+  "Sigil of Fate": {
+   "text": "A Sigil of Fate aura token.",
+   "rule": "8.6.37"
+  },
+  "Silver": {
+   "text": "A generic item token.",
+   "rule": "8.6.13"
+  },
+  "Soul": {
+   "text": "A collection of cards in the hero zone, placed face up underneath the hero card, but not considered to be in the arena.",
+   "rule": "3.11.5"
+  },
+  "Soul Shackle": {
+   "text": "A shadow runeblade aura token.",
+   "rule": "8.6.7"
+  },
+  "Source": {
+   "text": "ability: The source that has that ability. effect: The source of the ability that generated the effect, unless otherwise specified.",
+   "rule": "1.7.1a",
+   "common": true
+  },
+  "Specialization": {
+   "text": "An ability keyword that limits the card to only being included in decks with a hero that has the same name (or moniker) as the specialization.",
+   "rule": "8.3.7"
+  },
+  "Spectra": {
+   "text": "An ability keyword that allows its source to be the target of an attack and destroys its source if it is attacked, which may close the combat chain.",
+   "rule": "8.3.14"
+  },
+  "Spectral Shield": {
+   "text": "An illusionist aura token.",
+   "rule": "8.6.8"
+  },
+  "Spellbane Aegis": {
+   "text": "A generic aura token.",
+   "rule": "8.6.18"
+  },
+  "Spellvoid": {
+   "text": "An ability keyword that allows the player to prevent arcane damage to their hero by destroying this object.",
+   "rule": "8.3.15"
+  },
+  "Stack": {
+   "text": "A zone that facilitates the resolution of layers to generate effects.",
+   "rule": "3.15"
+  },
+  "Standard-Replacement Effect": {
+   "text": "A typical replacement effect that modifies events that match its condition.",
+   "rule": "6.4.9"
+  },
+  "Starfall": {
+   "text": "A label keyword on lightning wizard attack action cards, with a static ability that generates effects that are conditional if an instant card has been put into the controller's graveyard.",
+   "rule": "8.4.21"
+  },
+  "Start Phase": {
+   "text": "The first part of a turn where start-of-turn triggered effects are resolved, followed by the Action Phase.",
+   "rule": "4.2"
+  },
+  "Start-of-game Procedure": {
+   "text": "A series of setup steps that precede the start of the game. It involves the player revealing their hero card, deciding on the first turn-player, selecting equipment and weapons, shuffling and presenting their deck, and drawing their hand.",
+   "rule": "4.1"
+  },
+  "Static Ability": {
+   "text": "An ability that generates effects without resolving (as) a layer on the stack.",
+   "rule": "5.4"
+  },
+  "Static-Continuous Effect": {
+   "text": "A continuous effect generated by a static ability.",
+   "rule": "6.2.3"
+  },
+  "Static-Triggered Effect": {
+   "text": "A static-continuous triggered effect that typically requires its source to be in the arena in order to trigger.",
+   "rule": "6.6.4"
+  },
+  "Steal": {
+   "text": "An effect keyword that means to involuntarily transfer control from one player to another.",
+   "rule": "8.5.54"
+  },
+  "Stealth": {
+   "text": "An ability that does nothing; however, effects may refer to objects that have stealth.",
+   "rule": "8.3.24"
+  },
+  "Step": {
+   "text": "A component of combat in the action phase.",
+   "rule": "7"
+  },
+  "Subtype": {
+   "text": "A property of an object that can define interactions with rules and/or effects.",
+   "rule": "2.10",
+   "common": true
+  },
+  "Supertype": {
+   "text": "A property of an object. Only cards with a supertype subset of the player's hero's supertypes can be included in their registered deck (in constructed formats) or starting deck (in limited formats).",
+   "rule": "2.11",
+   "common": true
+  },
+  "Surge": {
+   "text": "A label keyword on wizard action cards, with an effect that is conditional on the source dealing more than a specified amount of arcane damage.",
+   "rule": "8.4.8"
+  },
+  "Suspense": {
+   "text": "An ability keyword that causes its source to enter the arena with suspense counters, remove a suspense counter each turn, and leave the arena when it has none left.",
+   "rule": "8.3.42"
+  },
+  "Talent": {
+   "text": "A category of supertype keywords that represents a hero's regional specialties.",
+   "rule": "2.11.6b",
+   "common": true
+  },
+  "Tap": {
+   "text": "An effect keyword that means to change a permanent from untapped to tapped.",
+   "rule": "8.5.55"
+  },
+  "Temper": {
+   "text": "An ability keyword on equipment that accumulates -1{d} counters after it is used to defend, and destroys it if the defense is zero.",
+   "rule": "8.3.10"
+  },
+  "Text Box": {
+   "text": "A property of a card that can contain rules text, reminder text, and flavor text. The rules text defines the abilities of the card.",
+   "rule": "2.12"
+  },
+  "Token": {
+   "text": "keyword: A keyword that refers to a specific token; often accompanied by reminder text. object: An temporary card in the arena.",
+   "rule": "8.0.7",
+   "common": true
+  },
+  "Toughness": {
+   "text": "A generic aura token.",
+   "rule": "8.6.36"
+  },
+  "Tower": {
+   "text": "A label keyword on guardian action cards, with a static ability that generates effects that are conditional the card having 13 or more {p}.",
+   "rule": "8.4.13"
+  },
+  "Transcend": {
+   "text": "An effect keyword that means to flip the card and put it into the owner's hand.",
+   "rule": "8.5.48"
+  },
+  "Transform": {
+   "text": "An effect keyword that means put the transformed card underneath the permanent it has been transformed into.",
+   "rule": null
+  },
+  "Traverse": {
+   "text": "An effect keyword that means to flip a double-faced card over to its non-active face.",
+   "rule": "8.5.60"
+  },
+  "Trigger Condition": {
+   "text": "A condition of a triggered effect that, when met, creates a triggered-layer on the stack. The trigger condition must also be met for the layer to resolve successfully.",
+   "rule": "6.6"
+  },
+  "Trigger Event": {
+   "text": "A game event that occurs and meets the condition of a triggered effect. Once a trigger event has occurred, it does not need to occur again to satisfy the trigger condition for the triggered effect layer to resolve successfully.",
+   "rule": "6.6"
+  },
+  "Triggered Effect": {
+   "text": "An effect that puts a layer on the stack when a game event or game state matches the trigger condition, which generates effects when it resolves.",
+   "rule": "6.6"
+  },
+  "Triggered-Layer": {
+   "text": "A layer object on the stack (or to be put onto the stack), created by the triggering of a triggered effect.",
+   "rule": "1.6.2c"
+  },
+  "Triggered-Static Ability": {
+   "text": "A static ability that generates a single static-triggered effect.",
+   "rule": "5.4.6"
+  },
+  "Turn": {
+   "text": "concept: A round of play consisting of 3 phases: Start Phase, Action Phase, and End Phase, where one player is designated as the turn-player. effect: An effect keyword that means to flip a card over or to make a private card public (or vice versa).",
+   "rule": "4",
+   "common": true
+  },
+  "Turn-Player": {
+   "text": "The player whose turn it currently is. The turn-player can play actions, becomes the active player after a layer resolves, and chooses the player-order for applying replacement effects and adding triggered-layers to the stack.",
+   "rule": "4.0"
+  },
+  "Type": {
+   "text": "A property of an object that defines its interactions with rules and effects, such as how and when it can be played, or whether it is a token.",
+   "rule": "2.15",
+   "common": true
+  },
+  "Type Box": {
+   "text": "A property of a card that defines the types, supertypes, and subtypes of that card.",
+   "rule": "2.14"
+  },
+  "Unfreeze": {
+   "text": "An effect keyword that means a frozen object is no longer frozen; existing freeze effects no longer prevents it from being played or its abilities being activated.",
+   "rule": "8.5.37"
+  },
+  "Unique": {
+   "text": "An ability keyword prevents more than one permanent with the same moniker from being under the player's control.",
+   "rule": "8.3.48"
+  },
+  "Universal": {
+   "text": "An ability keyword that give this card the class of the hero that owns or controls it.",
+   "rule": "8.3.35"
+  },
+  "Untap": {
+   "text": "An effect keyword that means to change a permanent from tapped to untapped.",
+   "rule": "8.5.56"
+  },
+  "Ursur, the Soul Reaper": {
+   "text": "A shadow demon ally token.",
+   "rule": "8.6.9"
+  },
+  "Usurp": {
+   "text": "An ability keyword that requires the player to destroy a Runechant if they're able to, and gives the card +2{p} if they do.",
+   "rule": "8.3.49"
+  },
+  "Vigor": {
+   "text": "A generic aura token.",
+   "rule": "8.6.27"
+  },
+  "Wager": {
+   "text": "An effect keyword that means give a prize to one player if an attack hits, or another player if it doesn't.",
+   "rule": "8.5.46"
+  },
+  "Ward": {
+   "text": "An ability keyword that prevents damage to a player's hero by destroying this card.",
+   "rule": "8.3.20"
+  },
+  "Watery Grave": {
+   "text": "An ability keyword turns its source face-down when it moves from the arena to the graveyard.",
+   "rule": "8.3.41"
+  },
+  "Weapon": {
+   "text": "type: A type of object that can be equipped to a weapon zone. zone: A public zone owned by a player that contains up to one weapon, off-hand, or quiver object equipped to that zone.",
+   "rule": "8.1.9",
+   "common": true
+  },
+  "Zen State": {
+   "text": "A ninja aura token.",
+   "rule": "8.6.5"
+  },
+  "Zone": {
+   "text": "A named collection of cards. Zones can be owned by a player or shared between players. Most zones have a physical location in the play-space.",
+   "rule": "3",
+   "common": true
+  }
+ }
+}
