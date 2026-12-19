@@ -502,3 +502,106 @@ html.phone-cam .tl-layer { pointer-events: none !important; }
 .term-link:hover, .term-link:focus-visible { color: #ddd6fe; border-bottom-style: solid; }
 #preview-type .term-link { color: var(--muted); }
 #preview-type .term-link:hover { color: var(--text); }
+
+/* ── Design review 2026-12-19 (two Qwen designer reviews, triaged) ── */
+/* Issue 1: Life-dock cluster in top bar — group visually (desktop only: on phones the dock lives in the header) */
+@media (min-width: 769px) and (min-height: 501px) { /* the app's own phone breakpoint includes short landscape screens */
+#life-dock-host .life-dock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255,255,255,.04);
+  border: 1px solid rgba(255,255,255,.10);
+  border-radius: 12px;
+  padding: 4px 8px;
+}
+}
+
+/* Issue 2: Phone game header — table name truncates too early */
+@media (max-width: 768px) {
+  #table-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+    font-size: .95rem;
+  }
+}
+
+/* Issue 5: Sidebar tabs — active tab clear contrast */
+/* every tab reserves the underline so switching tabs never shifts the row */
+.tabs-mini button {
+  border-bottom: 2px solid transparent;
+}
+.tabs-mini button.is-active {
+  color: #fff;
+  font-weight: 600;
+  border-bottom-color: #6366f1;
+}
+.tabs-mini button:focus-visible {
+  outline: 2px solid #818cf8;
+  outline-offset: 2px;
+}
+
+/* Issue 6: Pitch counter pill — readable surface */
+.tile-pitch {
+  background: rgba(18,18,24,.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255,255,255,.12);
+}
+
+/* Issue 8: Digital mat colour circles — 44px tap target on phones */
+@media (max-width: 768px) {
+  /* the circle keeps its 32px look; an invisible ring grows the tap area to 44px,
+     and the wider gap keeps neighbouring tap areas from overlapping */
+  .dtp-mats {
+    gap: 12px;
+  }
+  .dtp-mat {
+    position: relative;
+  }
+  .dtp-mat::after {
+    content: "";
+    position: absolute;
+    inset: -6px;
+    border-radius: 50%;
+  }
+}
+
+/* Issue 9: Sidebar card preview empty state — reduce wasted space */
+#preview-empty {
+  padding: .75rem !important;
+}
+#preview {
+  min-height: 0;
+}
+
+/* Issue 10: Phone controls — compact wrapping row instead of vertical stack */
+@media (max-width: 768px) {
+  /* layout only: the phone tabs still decide whether #controls is shown (display) */
+  .room #controls {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: .5rem;
+    justify-content: center;
+    align-items: center;
+  }
+  #controls > * {
+    width: auto;
+  }
+  #controls .ctrl {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    border-radius: 50%;
+  }
+  #controls .select,
+  #controls label.cam-range,
+  #controls #recog-status {
+    width: 100%;
+    flex-basis: 100%;
+  }
+  #btn-end-turn {
+    order: -1;
+  }
+}

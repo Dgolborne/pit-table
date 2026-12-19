@@ -1319,3 +1319,35 @@ html.is-linked #wrap-zoom, html.is-linked #wrap-focus { display: none !important
 .table-card .card-del { position: absolute; top: 8px; right: 8px; z-index: 3; width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; border: 1px solid var(--line); background: rgba(13,20,36,.85); color: #f87171; cursor: pointer; padding: 0; }
 .table-card .card-del:hover { background: rgba(248,113,113,.18); }
 .table-card .card-del svg { width: 15px; height: 15px; }
+
+/* ── Design review 2026-12-19: lobby (index.html loads only app.css) ── */
+/* Issue 4: Lobby filter selects — prevent truncation on desktop */
+.select select[id^="f-"] {
+  min-width: 9.5rem;
+}
+.select select#f-language {
+  min-width: 10.5rem;
+}
+
+/* Issue 4 (phones): Filter selects full-width in 2-column grid */
+@media (max-width: 768px) {
+  .toolbar {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: .5rem;
+  }
+  .toolbar > * {
+    width: 100%;
+    min-width: 0;
+  }
+  .toolbar .select select[id^="f-"] {
+    min-width: 0;
+    width: 100%;
+  }
+}
+
+/* Issue 7: Lobby Join buttons — reduce heavy drop shadow */
+.table-card .button {
+  box-shadow: 0 2px 8px rgba(0,0,0,.25);
+}
+
