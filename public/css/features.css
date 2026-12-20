@@ -601,6 +601,11 @@ html.phone-cam .tl-layer { pointer-events: none !important; }
     width: 100%;
     flex-basis: 100%;
   }
+  /* the select fills its wrapper, so the arrow sits on the field (the mic picker was narrower) */
+  #controls .select select {
+    width: 100%;
+    max-width: none;
+  }
   #btn-end-turn {
     order: -1;
   }
