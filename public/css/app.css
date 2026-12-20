@@ -1351,3 +1351,64 @@ html.is-linked #wrap-zoom, html.is-linked #wrap-focus { display: none !important
   box-shadow: 0 2px 8px rgba(0,0,0,.25);
 }
 
+
+/* ── Design review 2026-12-20 (Qwen vision review + Playwright) ── */
+
+/* Fix 1: Move card-badge left of the delete button so it isn't covered */
+.table-card .card-badge { right: 46px; }
+
+@media (max-width: 768px) {
+  /* Fix 2: Switch toolbar to 3-column grid on phones */
+  .toolbar {
+    grid-template-columns: 1fr 1fr 48px;
+  }
+
+  /* Fix 2: Hide the flex-grow spacer in the new grid layout */
+  .toolbar > .is-flex-grow-1 { display: none; }
+
+  /* Fix 2: Join-code icon button fits in column 3, row 1 */
+  #btn-join-code {
+    width: 48px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  /* Fix 2: Preset and status selects occupy column 1 */
+  .toolbar > .select:has(#f-preset),
+  .toolbar > .select:has(#f-status) { grid-column: 1; }
+
+  /* Fix 2: Format and language selects span columns 2-3 */
+  .toolbar > .select:has(#f-format),
+  .toolbar > .select:has(#f-language) { grid-column: 2 / span 2; }
+
+  /* Fix 2: Remove fixed min-width on language select that overflows card */
+  .toolbar .select select#f-language { min-width: 0; }
+
+  /* Fix 2: Ensure all toolbar controls meet 44px touch target */
+  .toolbar > * { min-height: 44px; }
+
+  /* Fix 3: Pad dtable bottom so content clears the fixed mobile tab bar */
+  #dtable { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+
+  /* Fix 3: Scroll-margin on buttons inside dtable clears the tab bar */
+  #dtable .button { scroll-margin-bottom: calc(72px + env(safe-area-inset-bottom)); }
+
+  /* Fix 5: Pad controls bottom so dice button row isn't clipped */
+  #controls { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+}
+
+@media (pointer: coarse) {
+  /* Fix 4: Digital-table card menu buttons meet 44px touch target */
+  .dtp-menu button { min-height: 44px; }
+
+  /* Fix 4: Modal close button is 44×44 for reliable tapping */
+  .modal-close {
+    width: 44px;
+    height: 44px;
+    max-width: 44px;
+    max-height: 44px;
+  }
+
+  /* Fix 4: Dice close button meets minimum touch dimensions */
+  .dice-close { min-height: 44px; min-width: 96px; }
+}
