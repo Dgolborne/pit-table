@@ -1356,6 +1356,8 @@ html.is-linked #wrap-zoom, html.is-linked #wrap-focus { display: none !important
 
 /* Fix 1: Move card-badge left of the delete button so it isn't covered */
 .table-card .card-badge { right: 46px; }
+/* Fix 1b: Leave room above the seats for the badge and delete button */
+.table-card .seats { margin-top: 26px; }
 
 @media (max-width: 768px) {
   /* Fix 2: Switch toolbar to 3-column grid on phones */
@@ -1383,6 +1385,9 @@ html.is-linked #wrap-zoom, html.is-linked #wrap-focus { display: none !important
 
   /* Fix 2: Remove fixed min-width on language select that overflows card */
   .toolbar .select select#f-language { min-width: 0; }
+
+  /* Fix 2b: Selects fill their (now wider) cell so the arrow sits inside the box */
+  .toolbar .select, .toolbar .select select { width: 100%; max-width: none; }
 
   /* Fix 2: Ensure all toolbar controls meet 44px touch target */
   .toolbar > * { min-height: 44px; }
