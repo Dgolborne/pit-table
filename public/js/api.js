@@ -46,9 +46,18 @@ export function me() {
     pid = 'p' + Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
     lsSet('pit:pid', pid);
   }
-  const name = lsGet('pit:name') || '';
+  const name = lsGet('pit:name') || demoName();
   _me = { pid, name };
   return _me;
+}
+
+/** Demo site only: give a first-time visitor a realistic name so the lobby looks lived-in. */
+function demoName() {
+  if (!location.hostname.startsWith('pit-table-demo')) return '';
+  const names = ['Jordan Reyes', 'Avery Chen', 'Sam Okafor', 'Riley Novak', 'Maya Patel', 'Noah Kim'];
+  const n = names[Math.floor(Math.random() * names.length)];
+  lsSet('pit:name', n);
+  return n;
 }
 
 /**

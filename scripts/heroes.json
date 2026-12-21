@@ -1,0 +1,98 @@
+[
+{
+"id": "kano-dracai-of-aether",
+"name": "Kano, Dracai of Aether",
+"img": "U-CRU158",
+"life": 30
+},
+{
+"id": "dorinthea-ironsong",
+"name": "Dorinthea Ironsong",
+"img": "U-CRU076",
+"life": 40
+},
+{
+"id": "katsu-the-wanderer",
+"name": "Katsu, the Wanderer",
+"img": "OUT045",
+"life": 40
+},
+{
+"id": "bravo-showstopper",
+"name": "Bravo, Showstopper",
+"img": "U-CRU022",
+"life": 40
+},
+{
+"id": "prism-awakener-of-sol",
+"name": "Prism, Awakener of Sol",
+"img": "DTD001",
+"life": 32
+},
+{
+"id": "fai-rising-rebellion",
+"name": "Fai, Rising Rebellion",
+"img": "UPR044",
+"life": 40
+},
+{
+"id": "briar-warden-of-thorns",
+"name": "Briar, Warden of Thorns",
+"img": "ROS254-MV",
+"life": 40
+},
+{
+"id": "dash-io",
+"name": "Dash I/O",
+"img": "AIO001",
+"life": 36
+},
+{
+"id": "rhinar-reckless-rampage",
+"name": "Rhinar, Reckless Rampage",
+"img": "ARR001",
+"life": 40
+},
+{
+"id": "viserai-rune-blood",
+"name": "Viserai, Rune Blood",
+"img": "AVS001",
+"life": 40
+},
+{
+"id": "azalea-ace-in-the-hole",
+"name": "Azalea, Ace in the Hole",
+"img": "AAZ001",
+"life": 40
+},
+{
+"id": "lexi-livewire",
+"name": "Lexi, Livewire",
+"img": "U-ELE031",
+"life": 40
+},
+{
+"id": "oldhim-grandfather-of-eternity",
+"name": "Oldhim, Grandfather of Eternity",
+"img": "U-ELE001",
+"life": 40
+},
+{
+"id": "chane-bound-by-shadow",
+"name": "Chane, Bound by Shadow",
+"img": "U-MON153",
+"life": 40
+},
+{
+"id": "levia-shadowborn-abomination",
+"name": "Levia, Shadowborn Abomination",
+"img": "DTD103",
+"life": 40
+},
+{
+"id": "iyslander-stormbind",
+"name": "Iyslander, Stormbind",
+"img": "UPR102",
+"life": 36
+}
+]
